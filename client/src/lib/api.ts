@@ -4,8 +4,15 @@ import { readStoredAuthSession } from "@/features/auth/auth-storage";
 import { readActiveSchoolId } from "@/features/schools/school-storage";
 
 const fallbackApiUrl = "http://localhost:4000";
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+const isLocalhostUrl = Boolean(
+  configuredApiUrl && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredApiUrl),
+);
 
-export const apiBaseUrl = import.meta.env.VITE_API_URL ?? fallbackApiUrl;
+export const apiBaseUrl =
+  import.meta.env.PROD && (!configuredApiUrl || isLocalhostUrl)
+    ? ""
+    : (configuredApiUrl ?? fallbackApiUrl);
 
 export const createApiUrl = (path: string): string => {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
