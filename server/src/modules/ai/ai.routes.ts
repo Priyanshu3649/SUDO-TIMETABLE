@@ -1,12 +1,77 @@
 import { Router } from "express";
 
 import { authenticateJwtMiddleware } from "../../middleware/auth.middleware.js";
+import { ApiError } from "../../utils/api-error.js";
+import { sendData } from "../../utils/http-response.js";
 import { getSchoolScopeFromRequest } from "../../utils/school-scope.js";
+import {
+  aiChatSchema,
+  aiOrchestrator,
+  getSuggestionsForRole,
+} from "./ai.orchestrator.js";
 import { aiAskSchema, aiService, aiToolRequestSchema } from "./ai.service.js";
 
 export const aiRouter = Router();
 
 aiRouter.use(authenticateJwtMiddleware);
+
+aiRouter.get("/status", async (request, response, next) => {
+  try {
+    const status = await aiOrchestrator.getStatus();
+    sendData(response, request, status);
+  } catch (error) {
+    next(error);
+  }
+});
+
+aiRouter.get("/suggestions", (request, response) => {
+  const role = request.auth?.role ?? "Teacher";
+  sendData(response, request, { suggestions: getSuggestionsForRole(role), role });
+});
+
+aiRouter.get("/history", (request, response, next) => {
+  try {
+    if (!request.auth) throw new ApiError(401, "AUTH_REQUIRED", "Authentication required.");
+    const scope = getSchoolScopeFromRequest(request);
+    const conversationId =
+      typeof request.query.conversationId === "string" ? request.query.conversationId : undefined;
+    const data = aiOrchestrator.getHistory(request.auth.userId, scope.schoolId, conversationId);
+    sendData(response, request, data);
+  } catch (error) {
+    next(error);
+  }
+});
+
+aiRouter.delete("/history", (request, response, next) => {
+  try {
+    if (!request.auth) throw new ApiError(401, "AUTH_REQUIRED", "Authentication required.");
+    const scope = getSchoolScopeFromRequest(request);
+    const conversationId =
+      typeof request.query.conversationId === "string" ? request.query.conversationId : undefined;
+    const data = aiOrchestrator.clearHistory(request.auth.userId, scope.schoolId, conversationId);
+    sendData(response, request, data);
+  } catch (error) {
+    next(error);
+  }
+});
+
+aiRouter.post("/chat", async (request, response, next) => {
+  try {
+    if (!request.auth) throw new ApiError(401, "AUTH_REQUIRED", "Authentication required.");
+    const body = aiChatSchema.parse(request.body);
+    const scope = getSchoolScopeFromRequest(request);
+    const result = await aiOrchestrator.chat({
+      message: body.message,
+      conversationId: body.conversationId,
+      userId: request.auth.userId,
+      role: request.auth.role,
+      scope,
+    });
+    sendData(response, request, result);
+  } catch (error) {
+    next(error);
+  }
+});
 
 aiRouter.post("/ask", async (request, response, next) => {
   try {

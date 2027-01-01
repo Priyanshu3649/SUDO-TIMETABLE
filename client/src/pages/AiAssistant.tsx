@@ -1,158 +1,215 @@
-import { Bot, Send } from "lucide-react";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bot, Database, Plus, Send, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
-import { readStoredAuthSession } from "@/features/auth/auth-storage";
-import { readActiveSchoolId } from "@/features/schools/school-storage";
-import { createApiUrl } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
+import { apiRequest } from "@/lib/api";
 
-interface Message { role: "user" | "ai"; text: string; }
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  sources?: Array<{ type: string; description: string; count?: number }>;
+}
 
-type StreamEvent =
-  | { type: "delta"; text: string }
-  | { type: "error"; message: string }
-  | { type: "done"; available: boolean; model: string; source: string };
+interface AiStatus {
+  enabled: boolean;
+  available: boolean;
+  provider: string;
+  model: string;
+  reason?: string;
+}
 
 export function AiAssistantPage() {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessages] = useState<Message[]>([
-    { role: "ai", text: "Hello! I'm your AI scheduling assistant powered by Ollama (self-hosted). I can help you understand timetable conflicts, suggest substitutes, summarize teacher workloads, and answer questions about your school's schedule. What would you like to know?" }
-  ]);
-  const [loading, setLoading] = useState(false);
+  const [conversationId, setConversationId] = useState<string | undefined>(undefined);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
-  const appendToAnswer = (text: string) => {
-    setMessages(prev => {
-      const next = [...prev];
-      const last = next[next.length - 1];
-      if (last?.role === "ai") {
-        next[next.length - 1] = { ...last, text: last.text + text };
-      }
-      return next;
-    });
-  };
+  const { data: status } = useQuery({
+    queryKey: ["ai-status"],
+    queryFn: () => apiRequest<AiStatus>("/api/ai/status"),
+  });
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = prompt.trim();
-    if (!q) return;
-    setPrompt("");
-    setMessages(prev => [...prev, { role: "user", text: q }, { role: "ai", text: "" }]);
-    setLoading(true);
+  const { data: suggestionsData } = useQuery({
+    queryKey: ["ai-suggestions"],
+    queryFn: () => apiRequest<{ suggestions: string[]; role: string }>("/api/ai/suggestions"),
+  });
 
-    const accessToken = readStoredAuthSession()?.accessToken;
-    const activeSchoolId = readActiveSchoolId();
+  const { data: historyData } = useQuery({
+    queryKey: ["ai-history"],
+    queryFn: () => apiRequest<{ conversationId: string | null; messages: ChatMessage[] }>("/api/ai/history"),
+  });
 
-    try {
-      const response = await fetch(createApiUrl("/api/ai/ask"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          ...(activeSchoolId ? { "X-School-Id": activeSchoolId } : {}),
-        },
-        body: JSON.stringify({ prompt: q }),
-      });
-
-      if (!response.ok || !response.body) {
-        throw new Error(`AI gateway returned HTTP ${response.status}.`);
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let received = false;
-
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        let separator = buffer.indexOf("\n\n");
-        while (separator >= 0) {
-          const rawEvent = buffer.slice(0, separator);
-          buffer = buffer.slice(separator + 2);
-          separator = buffer.indexOf("\n\n");
-
-          const dataLine = rawEvent.split("\n").find(line => line.startsWith("data:"));
-          if (!dataLine) continue;
-
-          const event = JSON.parse(dataLine.slice(5).trim()) as StreamEvent;
-          if (event.type === "delta") {
-            received = true;
-            appendToAnswer(event.text);
-          } else if (event.type === "error") {
-            appendToAnswer(`${received ? "\n\n" : ""}Error: ${event.message}`);
-          }
-        }
-      }
-
-      if (!received) {
-        appendToAnswer("(The model returned an empty response.)");
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to reach AI gateway. Ensure Ollama is running locally.";
-      appendToAnswer(`Error: ${msg}`);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (historyData?.messages && historyData.messages.length > 0 && messages.length === 0) {
+      setMessages(historyData.messages);
+      if (historyData.conversationId) setConversationId(historyData.conversationId);
     }
+  }, [historyData, messages.length]);
+
+  const chatMutation = useMutation({
+    mutationFn: (text: string) =>
+      apiRequest<{
+        answer: string;
+        conversationId: string;
+        provider: string;
+        model: string;
+        sources: Array<{ type: string; description: string; count?: number }>;
+      }>("/api/ai/chat", {
+        method: "POST",
+        body: JSON.stringify({ message: text, conversationId }),
+      }),
+    onSuccess: (res) => {
+      setConversationId(res.conversationId);
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: res.answer, sources: res.sources },
+      ]);
+      void queryClient.invalidateQueries({ queryKey: ["ai-history"] });
+    },
+    onError: (err: Error) => {
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: `Error: ${err.message}` },
+      ]);
+    },
+  });
+
+  const clearMutation = useMutation({
+    mutationFn: () => apiRequest("/api/ai/history", { method: "DELETE" }),
+    onSuccess: () => {
+      setConversationId(undefined);
+      setMessages([]);
+      void queryClient.invalidateQueries({ queryKey: ["ai-history"] });
+      showToast({ title: "Conversation cleared", variant: "success" });
+    },
+  });
+
+  const sendMessage = (text: string) => {
+    const q = text.trim();
+    if (!q || chatMutation.isPending) return;
+    setPrompt("");
+    setMessages((prev) => [...prev, { role: "user", content: q }]);
+    chatMutation.mutate(q);
   };
+
+  const suggestions = suggestionsData?.suggestions ?? [];
+  const providerLabel = status
+    ? `${status.provider.toUpperCase()} (${status.model || "default"}) · ${status.available ? "Ready" : status.reason ?? "Unavailable"}`
+    : "Checking AI provider...";
 
   return (
     <YatraSathiShell
-      appName="AI Assistant"
-      navItems={[
-        { label: "Dashboard", href: "/dashboard" },
-        { label: "Timetable", href: "/schedule" },
-        { label: "AI Assistant", href: "/ai", active: true },
-        { label: "Analytics", href: "/analytics" },
-      ]}
-      footerText="AI Gateway: Self-Hosted Ollama · Read-Only · No External API Charges"
+      footerText={`AI Assistant · Database-Grounded Read-Only · ${providerLabel}`}
     >
-      <div className="flex flex-col h-[calc(100vh-180px)] space-y-2">
-        <div className="bg-[#2454D7] px-3 py-1.5 flex items-center gap-2">
-          <Bot size={14} className="text-white" />
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-white">AI Scheduling Assistant (Ollama / Qwen3-8B)</h2>
-        </div>
-
-        <div className="flex-1 overflow-y-auto border border-[#B8C4CC] bg-white p-3 space-y-3 min-h-0">
-          {messages.map((m, i) => (
-            <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[75%] rounded px-3 py-2 text-sm ${
-                m.role === "user"
-                  ? "bg-[#2454D7] text-white"
-                  : "bg-[#EAF4F6] border border-[#B8C4CC] text-[#111827]"
-              }`}>
-                {m.role === "ai" && <span className="block text-[10px] font-semibold text-[#2454D7] mb-1">AI Assistant</span>}
-                {m.text
-                  ? <span className="whitespace-pre-wrap">{m.text}</span>
-                  : <span className="text-[#555F68] animate-pulse">Thinking…</span>}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="border border-[#B8C4CC] bg-[#F8F7C9]">
-          <form onSubmit={handleAsk} className="flex gap-2 p-2">
-            <input
-              className="flex-1 border border-[#B8C4CC] bg-white px-3 py-1.5 text-sm focus:outline-none focus:border-[#2454D7]"
-              disabled={loading}
-              placeholder="Ask about timetable conflicts, teacher workload, substitution suggestions…"
-              value={prompt}
-              onChange={e => setPrompt(e.target.value)}
-            />
+      <div className="flex h-[calc(100vh-170px)] flex-col space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#2454D7] px-3 py-1.5 text-white">
+          <div className="flex items-center gap-2">
+            <Bot size={15} />
+            <h2 className="text-xs font-semibold uppercase tracking-widest">
+              SUDO Timetable AI Assistant ({status?.provider?.toUpperCase() ?? "AI"})
+            </h2>
+          </div>
+          <div className="flex items-center gap-2 text-[11px]">
             <button
-              className="flex items-center gap-1.5 bg-[#2454D7] text-white px-3 py-1.5 text-xs font-medium hover:bg-[#1a3fa0] disabled:opacity-50"
-              disabled={loading || !prompt.trim()}
-              type="submit"
+              type="button"
+              onClick={() => {
+                setConversationId(undefined);
+                setMessages([]);
+              }}
+              className="flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 hover:bg-white/25"
             >
-              <Send size={13} /> Ask
+              <Plus size={12} /> New Chat
             </button>
-          </form>
-          <div className="px-3 pb-2 flex flex-wrap gap-1.5">
-            {["Show teacher workload summary", "Find available substitutes for today", "Which classes have heavy Wednesdays?", "Explain timetable conflicts"].map(q => (
-              <button key={q} className="text-[10px] border border-[#B8C4CC] px-2 py-0.5 hover:bg-[#C9DFEF] text-[#555F68]" onClick={() => setPrompt(q)} type="button">{q}</button>
-            ))}
+            <button
+              type="button"
+              onClick={() => clearMutation.mutate()}
+              disabled={clearMutation.isPending}
+              className="flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 hover:bg-white/25 disabled:opacity-50"
+            >
+              <Trash2 size={12} /> Clear
+            </button>
           </div>
         </div>
+
+        {suggestions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 border border-[#B8C4CC] bg-[#EAF4F6] px-2.5 py-1.5">
+            <span className="text-[10px] font-semibold uppercase text-[#555F68]">Suggested:</span>
+            {suggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                disabled={chatMutation.isPending}
+                onClick={() => sendMessage(s)}
+                className="rounded border border-[#B8C4CC] bg-white px-2 py-0.5 text-[11px] text-[#2454D7] hover:bg-[#DBEAFE] disabled:opacity-50"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-3 border border-[#B8C4CC] bg-white p-3">
+          {messages.length === 0 ? (
+            <div className="py-8 text-center text-xs text-[#555F68]">
+              Ask any question about your school&apos;s teachers, classes, timetables, absences, workloads, or requests. Answers are grounded strictly in live MySQL records.
+            </div>
+          ) : (
+            messages.map((m, i) => (
+              <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div
+                  className={`max-w-[80%] rounded px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
+                    m.role === "user"
+                      ? "bg-[#2454D7] text-white"
+                      : "border border-[#D9D9D9] bg-[#F8FAFC] text-[#111827]"
+                  }`}
+                >
+                  {m.content}
+                  {m.sources && m.sources.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1 border-t border-[#E2E8F0] pt-1.5">
+                      {m.sources.map((src, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1 rounded bg-[#EAF4F6] px-1.5 py-0.5 text-[10px] text-[#26394B]"
+                        >
+                          <Database size={10} /> {src.description}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+          {chatMutation.isPending && (
+            <div className="text-xs italic text-[#555F68]">Querying database &amp; generating answer...</div>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            sendMessage(prompt);
+          }}
+          className="flex gap-2"
+        >
+          <input
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Ask about teachers, timetables, absences, free periods, or workloads..."
+            className="flex-1 border border-[#B8C4CC] bg-white px-3 py-2 text-xs outline-none focus:border-[#2454D7]"
+            disabled={chatMutation.isPending}
+          />
+          <button
+            type="submit"
+            disabled={chatMutation.isPending || !prompt.trim()}
+            className="flex items-center gap-1.5 bg-[#2454D7] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a3fa0] disabled:opacity-50"
+          >
+            <Send size={13} /> Send
+          </button>
+        </form>
       </div>
     </YatraSathiShell>
   );
