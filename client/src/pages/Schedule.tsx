@@ -868,46 +868,45 @@ export const SchedulePage = () => {
             );
           })()}
           <div className="overflow-x-auto border border-[#B8C4CC]">
-          <table className="w-full min-w-[700px] border-collapse text-xs">
-            {/* Header: days */}
+          <table className="w-full min-w-[760px] border-collapse text-xs">
+            {/* Header: periods */}
             <thead>
               <tr className="bg-[#D9D9D9]">
-                <th className="border border-[#B8C4CC] px-2 py-1.5 text-left font-semibold text-[#374151] w-20">
-                  Period
+                <th className="border border-[#B8C4CC] px-2 py-1.5 text-left font-semibold text-[#374151] w-24">
+                  Day
                 </th>
-                {DAYS.map((day) => (
+                {teachingSlots.map((slot) => (
                   <th
-                    key={day}
+                    key={slot.id}
                     className="border border-[#B8C4CC] px-2 py-1.5 font-semibold text-[#374151] text-center"
                   >
-                    <span className="hidden sm:inline">{day}</span>
-                    <span className="sm:hidden">{day.slice(0, 3)}</span>
+                    <div>{slot.label}</div>
+                    <div className="text-[10px] font-normal font-mono text-[#555F68]">
+                      {typeof slot.startTime === "string"
+                        ? slot.startTime.slice(11, 16)
+                        : new Date(slot.startTime).toISOString().slice(11, 16)}
+                    </div>
                   </th>
                 ))}
               </tr>
             </thead>
 
             <tbody>
-              {teachingSlots.map((slot) => (
-                <tr key={slot.id} className="border-b border-[#D9D9D9]">
-                  {/* Period label */}
-                  <td className="border border-[#B8C4CC] bg-[#EAF4F6] px-2 py-1 align-top">
-                    <p className="font-semibold text-[#111827] leading-tight">{slot.label}</p>
-                    <p className="text-[9px] text-[#555F68] font-mono leading-tight">
-                      {typeof slot.startTime === "string"
-                        ? slot.startTime.slice(11, 16)
-                        : new Date(slot.startTime).toISOString().slice(11, 16)}
-                    </p>
+              {DAYS.map((day) => (
+                <tr key={day} className="border-b border-[#D9D9D9]">
+                  {/* Day label */}
+                  <td className="border border-[#B8C4CC] bg-[#EAF4F6] px-2 py-1.5 font-semibold text-[#111827] align-middle">
+                    {day}
                   </td>
 
-                  {/* One cell per day */}
-                  {DAYS.map((day) => {
+                  {/* One cell per period */}
+                  {teachingSlots.map((slot) => {
                     const key = `${day}:${slot.id}`;
                     const entries = scheduleMap.get(key) ?? [];
                     const sch = entries[0] ?? null;
                     const isCombinedElective = entries.length > 1;
                     return (
-                      <td key={day} className="border border-[#B8C4CC] p-0 align-top">
+                      <td key={slot.id} className="border border-[#B8C4CC] p-0 align-top">
                         <div className="relative">
                           {isCombinedElective && (
                             <span
