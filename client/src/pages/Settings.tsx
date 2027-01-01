@@ -4,7 +4,6 @@ import { Bell, CalendarDays, Copy, Mail, Palette, SlidersHorizontal } from "luci
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
-import { useTheme } from "@/app/theme-provider";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -30,9 +29,7 @@ import {
   type ReminderPreferenceKey,
   type UserSettings,
 } from "@/features/settings/user-settings";
-import { cn } from "@/lib/utils";
 
-const themes = ["light", "dark", "system"] as const;
 const reminderLabels: Array<{ key: ReminderPreferenceKey; label: string }> = [
   { key: "fifteenMinutes", label: "15 minutes before class" },
   { key: "fiveMinutes", label: "5 minutes before class" },
@@ -48,7 +45,6 @@ const schoolSetupLinks: Array<[label: string, href: string]> = [
 ];
 
 export const SettingsPage = () => {
-  const { theme, setTheme } = useTheme();
   const {
     acceptInvitation,
     activeMembership,
@@ -259,25 +255,6 @@ export const SettingsPage = () => {
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="space-y-2">
-            <p className="text-sm font-medium">Theme</p>
-            <div className="inline-flex rounded-xl border border-border bg-surface p-1">
-              {themes.map((themeOption) => (
-                <Button
-                  className={cn("capitalize", theme !== themeOption && "text-muted-foreground")}
-                  key={themeOption}
-                  onClick={() => {
-                    setTheme(themeOption);
-                  }}
-                  size="sm"
-                  type="button"
-                  variant={theme === themeOption ? "secondary" : "ghost"}
-                >
-                  {themeOption}
-                </Button>
-              ))}
-            </div>
-          </div>
           <div className="space-y-2">
             <p className="text-sm font-medium">Accent color</p>
             <div className="flex flex-wrap gap-2">

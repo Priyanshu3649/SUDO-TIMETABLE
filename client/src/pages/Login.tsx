@@ -6,7 +6,6 @@ import { useForm } from "react-hook-form";
 import { Link, Navigate } from "react-router";
 import { z } from "zod";
 
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -65,7 +64,7 @@ export const LoginPage = () => {
         <Link className="text-sm font-semibold" to={appRoutes.landing}>
           Sudo Timetable
         </Link>
-        <ThemeToggle />
+        <div />
       </div>
 
       <main className="mx-auto flex w-full max-w-md items-center">
