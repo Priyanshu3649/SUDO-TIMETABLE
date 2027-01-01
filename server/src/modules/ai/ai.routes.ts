@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 
 import { authenticateJwtMiddleware } from "../../middleware/auth.middleware.js";
 import { ApiError } from "../../utils/api-error.js";
@@ -9,6 +10,7 @@ import {
   aiOrchestrator,
   getSuggestionsForRole,
 } from "./ai.orchestrator.js";
+import { GeminiProviderAdapter } from "./ai.providers.js";
 import { aiAskSchema, aiService, aiToolRequestSchema } from "./ai.service.js";
 
 export const aiRouter = Router();
@@ -70,6 +72,49 @@ aiRouter.post("/chat", async (request, response, next) => {
       scope,
     });
     sendData(response, request, result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+aiRouter.post("/voice", async (request, response, next) => {
+  try {
+    if (!request.auth) throw new ApiError(401, "AUTH_REQUIRED", "Authentication required.");
+    const body = z
+      .object({
+        audioBase64: z.string().min(10).max(900_000),
+        mimeType: z.string().min(3).max(80).default("audio/webm"),
+        conversationId: z.string().trim().min(1).max(120).optional(),
+        language: z.string().trim().max(24).optional(),
+      })
+      .parse(request.body);
+
+    const gemini = new GeminiProviderAdapter();
+    const { transcript, detectedLanguage } = await gemini.transcribeAudio(
+      body.audioBase64,
+      body.mimeType.split(";")[0] ?? "audio/webm",
+      body.language,
+    );
+
+    if (!transcript) {
+      throw new ApiError(400, "EMPTY_AUDIO", "Could not hear any speech. Please speak clearly and try again.");
+    }
+
+    const scope = getSchoolScopeFromRequest(request);
+    const result = await aiOrchestrator.chat({
+      message: transcript,
+      conversationId: body.conversationId,
+      language: detectedLanguage,
+      voiceMode: true,
+      userId: request.auth.userId,
+      role: request.auth.role,
+      scope,
+    });
+
+    sendData(response, request, {
+      transcript,
+      ...result,
+    });
   } catch (error) {
     next(error);
   }

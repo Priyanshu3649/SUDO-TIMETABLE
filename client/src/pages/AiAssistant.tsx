@@ -20,17 +20,6 @@ interface AiStatus {
   reason?: string;
 }
 
-interface SpeechRecognitionInstance {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
 const VOICE_LANGUAGES = [
   { code: "en-IN", label: "English (India)" },
   { code: "hi-IN", label: "Hindi (हिन्दी)" },
@@ -48,6 +37,27 @@ function stripMarkdownForSpeech(text: string): string {
     .trim();
 }
 
+function pickAudioMimeType(): string {
+  if (typeof MediaRecorder === "undefined") return "";
+  for (const type of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"]) {
+    if (MediaRecorder.isTypeSupported(type)) return type;
+  }
+  return "";
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const base64 = result.includes(",") ? (result.split(",")[1] ?? "") : result;
+      resolve(base64);
+    };
+    reader.onerror = () => reject(new Error("Failed to read recorded audio."));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export function AiAssistantPage() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -59,7 +69,9 @@ export function AiAssistantPage() {
   const [twoWayLoop, setTwoWayLoop] = useState<boolean>(false);
   const [listening, setListening] = useState<boolean>(false);
   const [speaking, setSpeaking] = useState<boolean>(false);
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const autoStopTimerRef = useRef<number | null>(null);
   const twoWayRef = useRef(twoWayLoop);
   twoWayRef.current = twoWayLoop;
 
@@ -92,88 +104,24 @@ export function AiAssistantPage() {
     setSpeaking(false);
   }, []);
 
-  const startListening = useCallback(async () => {
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecognitionInstance;
-      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
-    };
-    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      showToast({
-        title: "Voice input not supported in this browser",
-        description: "Use Chrome or Edge on HTTPS/localhost for free Web Speech voice recognition.",
-        variant: "warning",
-      });
-      return;
+  const stopRecordingTracks = useCallback(() => {
+    if (autoStopTimerRef.current !== null) {
+      window.clearTimeout(autoStopTimerRef.current);
+      autoStopTimerRef.current = null;
     }
-    stopSpeaking();
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // ignore if already stopped
-    }
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
 
-    // Explicitly verify mic permission via getUserMedia before starting Web Speech
-    if (navigator.mediaDevices?.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach((t) => t.stop());
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Microphone access was denied or no mic was found.";
-        showToast({ title: "Microphone blocked", description: msg, variant: "error" });
-        return;
-      }
-    }
-
-    const rec = new SpeechRec();
-    rec.lang = language;
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    recognitionRef.current = rec;
-    setListening(true);
-
-    rec.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript?.trim() ?? "";
-      setListening(false);
-      if (transcript) {
-        setPrompt("");
-        setMessages((prev) => [...prev, { role: "user", content: transcript }]);
-        chatMutation.mutate({ text: transcript, usedVoice: true });
-      }
+  useEffect(() => {
+    return () => {
+      stopRecordingTracks();
+      stopSpeaking();
     };
-    rec.onerror = (ev) => {
-      setListening(false);
-      if (ev.error === "aborted" || ev.error === "no-speech") return;
-      const friendly: Record<string, string> = {
-        "not-allowed": "Microphone permission denied. Allow microphone access in browser site settings.",
-        "service-not-allowed": "Speech recognition service is blocked by browser privacy/ad-block settings.",
-        "audio-capture": "No working microphone device was detected.",
-        network: "Browser speech recognition could not reach its speech service (check internet or try Chrome).",
-        "language-not-supported": `Selected language (${language}) is not supported by this browser's speech engine.`,
-      };
-      showToast({
-        title: `Microphone error (${ev.error})`,
-        description: friendly[ev.error] ?? ev.error,
-        variant: "error",
-      });
-    };
-    rec.onend = () => {
-      setListening(false);
-    };
-    try {
-      rec.start();
-    } catch (err) {
-      setListening(false);
-      showToast({
-        title: "Could not start microphone",
-        description: err instanceof Error ? err.message : "Speech recognition failed to start.",
-        variant: "error",
-      });
-    }
-  }, [language, showToast, stopSpeaking]);
+  }, [stopRecordingTracks, stopSpeaking]);
 
   const speakText = useCallback(
-    (text: string, lang: string) => {
+    (text: string, lang: string, onDone?: () => void) => {
       if (!voiceEnabled || !("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(stripMarkdownForSpeech(text));
@@ -182,18 +130,121 @@ export function AiAssistantPage() {
       setSpeaking(true);
       utterance.onend = () => {
         setSpeaking(false);
-        if (twoWayRef.current) {
-          startListening();
-        }
+        if (twoWayRef.current && onDone) onDone();
       };
       utterance.onerror = () => setSpeaking(false);
       window.speechSynthesis.speak(utterance);
     },
-    [voiceEnabled, language, startListening],
+    [voiceEnabled, language],
   );
 
+  const voiceMutation = useMutation({
+    mutationFn: ({ audioBase64, mimeType }: { audioBase64: string; mimeType: string }) =>
+      apiRequest<{
+        transcript: string;
+        answer: string;
+        conversationId: string;
+        provider: string;
+        model: string;
+        detectedLanguage?: string;
+        sources: Array<{ type: string; description: string; count?: number }>;
+      }>("/api/ai/voice", {
+        method: "POST",
+        body: JSON.stringify({
+          audioBase64,
+          mimeType,
+          conversationId,
+          language,
+        }),
+      }),
+    onSuccess: (res) => {
+      setConversationId(res.conversationId);
+      setMessages((prev) => [
+        ...prev,
+        { role: "user", content: res.transcript },
+        { role: "assistant", content: res.answer, sources: res.sources },
+      ]);
+      void queryClient.invalidateQueries({ queryKey: ["ai-history"] });
+      speakText(res.answer, res.detectedLanguage ?? language, () => {
+        void startListening();
+      });
+    },
+    onError: (err: Error) => {
+      showToast({ title: "Voice processing failed", description: err.message, variant: "error" });
+    },
+  });
+
+  const startListening = useCallback(async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      showToast({
+        title: "Microphone recording unsupported",
+        description: "Your browser does not support audio recording.",
+        variant: "warning",
+      });
+      return;
+    }
+
+    stopSpeaking();
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Microphone permission denied or no mic connected.";
+      showToast({ title: "Microphone access failed", description: msg, variant: "error" });
+      return;
+    }
+
+    streamRef.current = stream;
+    const mimeType = pickAudioMimeType();
+    const chunks: BlobPart[] = [];
+    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    mediaRecorderRef.current = recorder;
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    recorder.onstop = async () => {
+      setListening(false);
+      stopRecordingTracks();
+      const finalType = recorder.mimeType || mimeType || "audio/webm";
+      const blob = new Blob(chunks, { type: finalType });
+      if (blob.size < 400) {
+        showToast({ title: "No audio captured", description: "Please speak for at least 1 second.", variant: "warning" });
+        return;
+      }
+      try {
+        const audioBase64 = await blobToBase64(blob);
+        voiceMutation.mutate({ audioBase64, mimeType: finalType });
+      } catch (err) {
+        showToast({
+          title: "Audio encoding error",
+          description: err instanceof Error ? err.message : "Could not encode audio.",
+          variant: "error",
+        });
+      }
+    };
+
+    recorder.start();
+    setListening(true);
+    autoStopTimerRef.current = window.setTimeout(() => {
+      if (mediaRecorderRef.current?.state === "recording") {
+        mediaRecorderRef.current.stop();
+      }
+    }, 15_000);
+  }, [showToast, stopRecordingTracks, stopSpeaking, voiceMutation]);
+
+  const stopListening = useCallback(() => {
+    if (mediaRecorderRef.current?.state === "recording") {
+      mediaRecorderRef.current.stop();
+    } else {
+      setListening(false);
+      stopRecordingTracks();
+    }
+  }, [stopRecordingTracks]);
+
   const chatMutation = useMutation({
-    mutationFn: ({ text, usedVoice }: { text: string; usedVoice?: boolean }) =>
+    mutationFn: ({ text }: { text: string }) =>
       apiRequest<{
         answer: string;
         conversationId: string;
@@ -207,17 +258,17 @@ export function AiAssistantPage() {
           message: text,
           conversationId,
           language,
-          voiceMode: Boolean(usedVoice || voiceEnabled),
+          voiceMode: voiceEnabled,
         }),
       }),
-    onSuccess: (res, vars) => {
+    onSuccess: (res) => {
       setConversationId(res.conversationId);
       setMessages((prev) => [
         ...prev,
         { role: "assistant", content: res.answer, sources: res.sources },
       ]);
       void queryClient.invalidateQueries({ queryKey: ["ai-history"] });
-      if (vars.usedVoice || voiceEnabled) {
+      if (voiceEnabled) {
         speakText(res.answer, res.detectedLanguage ?? language);
       }
     },
@@ -242,12 +293,13 @@ export function AiAssistantPage() {
 
   const sendMessage = (text: string) => {
     const q = text.trim();
-    if (!q || chatMutation.isPending) return;
+    if (!q || chatMutation.isPending || voiceMutation.isPending) return;
     setPrompt("");
     setMessages((prev) => [...prev, { role: "user", content: q }]);
-    chatMutation.mutate({ text: q, usedVoice: false });
+    chatMutation.mutate({ text: q });
   };
 
+  const busy = chatMutation.isPending || voiceMutation.isPending;
   const suggestions = suggestionsData?.suggestions ?? [];
   const providerLabel = status
     ? `${status.provider.toUpperCase()} (${status.model || "default"}) · ${status.available ? "Ready" : status.reason ?? "Unavailable"}`
@@ -255,7 +307,7 @@ export function AiAssistantPage() {
 
   return (
     <YatraSathiShell
-      footerText={`AI Voice & Chat Assistant · Database-Grounded Read-Only · ${providerLabel}`}
+      footerText={`AI Voice & Chat Assistant · Cross-Browser Audio · ${providerLabel}`}
     >
       <div className="flex h-[calc(100vh-170px)] flex-col space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-[#2454D7] px-3 py-1.5 text-white">
@@ -328,7 +380,7 @@ export function AiAssistantPage() {
               <button
                 key={s}
                 type="button"
-                disabled={chatMutation.isPending}
+                disabled={busy}
                 onClick={() => sendMessage(s)}
                 className="rounded border border-[#B8C4CC] bg-white px-2 py-0.5 text-[11px] text-[#2454D7] hover:bg-[#DBEAFE] disabled:opacity-50"
               >
@@ -341,7 +393,7 @@ export function AiAssistantPage() {
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3 border border-[#B8C4CC] bg-white p-3">
           {messages.length === 0 ? (
             <div className="py-8 text-center text-xs text-[#555F68]">
-              Click <strong>Talk</strong> to speak in English, Hindi, Bengali/Assamese, Tamil, Telugu, or Marathi — or type your question below. Answers are grounded strictly in live MySQL records.
+              Click <strong>Talk</strong> in any browser (Chrome, Safari, Firefox, Edge), speak your question, then click <strong>Stop &amp; Send</strong>. Answers are grounded strictly in live MySQL records.
             </div>
           ) : (
             messages.map((m, i) => (
@@ -371,10 +423,12 @@ export function AiAssistantPage() {
             ))
           )}
           {listening && (
-            <div className="text-xs font-semibold text-red-600">Listening... Speak your question now.</div>
+            <div className="text-xs font-semibold text-red-600">
+              Recording... Speak your question, then click &ldquo;Stop &amp; Send&rdquo;.
+            </div>
           )}
-          {chatMutation.isPending && (
-            <div className="text-xs italic text-[#555F68]">Querying database &amp; generating answer...</div>
+          {busy && (
+            <div className="text-xs italic text-[#555F68]">Processing &amp; querying database...</div>
           )}
         </div>
 
@@ -387,32 +441,32 @@ export function AiAssistantPage() {
         >
           <button
             type="button"
+            disabled={busy}
             onClick={() => {
               if (listening) {
-                recognitionRef.current?.stop();
-                setListening(false);
+                stopListening();
               } else {
-                startListening();
+                void startListening();
               }
             }}
-            className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white ${
+            className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 ${
               listening ? "bg-red-600 hover:bg-red-700" : "bg-[#0F766E] hover:bg-[#0D5E58]"
             }`}
             title="Speak to AI Voice Agent"
           >
             {listening ? <MicOff size={14} /> : <Mic size={14} />}
-            {listening ? "Stop" : "Talk"}
+            {listening ? "Stop & Send" : "Talk"}
           </button>
           <input
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder="Ask about teachers, timetables, absences, free periods, or workloads..."
             className="flex-1 border border-[#B8C4CC] bg-white px-3 py-2 text-xs outline-none focus:border-[#2454D7]"
-            disabled={chatMutation.isPending}
+            disabled={busy}
           />
           <button
             type="submit"
-            disabled={chatMutation.isPending}
+            disabled={busy}
             className={`flex items-center gap-1.5 bg-[#2454D7] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a3fa0] disabled:opacity-50 ${!prompt.trim() ? "opacity-60" : ""}`}
           >
             <Send size={13} /> Send

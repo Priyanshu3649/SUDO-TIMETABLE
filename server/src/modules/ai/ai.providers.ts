@@ -247,6 +247,77 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
       model,
     };
   }
+
+  /** Transcribe short voice audio using Gemini's native multimodal audio input. */
+  async transcribeAudio(
+    audioBase64: string,
+    mimeType: string,
+    preferredLanguage?: string,
+  ): Promise<{ transcript: string; detectedLanguage: string }> {
+    const { apiKey, model } = this.getConfig();
+    if (!apiKey) {
+      throw new ApiError(503, "AI_PROVIDER_UNAVAILABLE", "Gemini API key is not configured.");
+    }
+
+    const prompt = [
+      "Transcribe the user's spoken audio accurately in its original language/script.",
+      preferredLanguage ? `Hint: expected language/locale is ${preferredLanguage}.` : "",
+      "Return ONLY valid JSON with two fields: {\"transcript\": \"...\", \"detectedLanguage\": \"bcp47-tag like en-IN or hi-IN\"}.",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: audioBase64 } },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: 512,
+            responseMimeType: "application/json",
+            thinkingConfig: { thinkingBudget: 0 },
+          },
+        }),
+        signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw this.handleProviderErrors(error);
+    }
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw mapHttpError("Gemini", response.status, errText);
+    }
+
+    const json = (await response.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const raw = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    try {
+      const parsed = JSON.parse(raw) as { transcript?: string; detectedLanguage?: string };
+      return {
+        transcript: (parsed.transcript ?? "").trim(),
+        detectedLanguage: parsed.detectedLanguage?.trim() || preferredLanguage || "en-IN",
+      };
+    } catch {
+      return {
+        transcript: raw.trim(),
+        detectedLanguage: preferredLanguage || "en-IN",
+      };
+    }
+  }
 }
 
 /** Groq OpenAI-compatible REST adapter (chat/completions with function calling). */
