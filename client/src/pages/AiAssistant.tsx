@@ -204,8 +204,8 @@ export function AiAssistantPage() {
           />
           <button
             type="submit"
-            disabled={chatMutation.isPending || !prompt.trim()}
-            className="flex items-center gap-1.5 bg-[#2454D7] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a3fa0] disabled:opacity-50"
+            disabled={chatMutation.isPending}
+            className={`flex items-center gap-1.5 bg-[#2454D7] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a3fa0] disabled:opacity-50 ${!prompt.trim() ? "opacity-60" : ""}`}
           >
             <Send size={13} /> Send
           </button>
