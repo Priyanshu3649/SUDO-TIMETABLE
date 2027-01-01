@@ -226,6 +226,12 @@ export const aiOrchestrator = {
         break;
       }
 
+      workingMessages.push({
+        role: "assistant",
+        content: "",
+        assistantToolCalls: resp.toolCalls,
+      });
+
       for (const tc of resp.toolCalls) {
         let toolResult: unknown;
         let succeeded = true;

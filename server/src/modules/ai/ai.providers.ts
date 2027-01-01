@@ -7,6 +7,7 @@ export interface AiChatMessage {
   content: string;
   toolName?: string;
   toolCallId?: string;
+  assistantToolCalls?: AiToolCall[];
 }
 
 export interface AiToolDefinition {
@@ -23,6 +24,7 @@ export interface AiToolCall {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
+  thoughtSignature?: string;
 }
 
 export interface AiProviderResponse {
@@ -134,6 +136,15 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
     }
 
     const contents = params.messages.map((m) => {
+      if (m.role === "assistant" && m.assistantToolCalls?.length) {
+        return {
+          role: "model",
+          parts: m.assistantToolCalls.map((tc) => ({
+            functionCall: { name: tc.name, args: tc.arguments },
+            ...(tc.thoughtSignature ? { thoughtSignature: tc.thoughtSignature } : {}),
+          })),
+        };
+      }
       if (m.role === "tool") {
         let parsed: Record<string, unknown> = { result: m.content };
         try {
@@ -165,6 +176,7 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
       generationConfig: {
         temperature: 0.1,
         maxOutputTokens: 1024,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     };
 
@@ -203,6 +215,7 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
         content?: {
           parts?: Array<{
             text?: string;
+            thoughtSignature?: string;
             functionCall?: { name: string; args?: Record<string, unknown> };
           }>;
         };
@@ -219,6 +232,7 @@ export class GeminiProviderAdapter implements AiProviderAdapter {
           id: `gemini-call-${idx}`,
           name: part.functionCall.name,
           arguments: part.functionCall.args ?? {},
+          ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
         });
       }
       if (part.text) {
@@ -280,14 +294,24 @@ export class GroqProviderAdapter implements AiProviderAdapter {
     const messages = [
       { role: "system", content: params.systemPrompt },
       ...params.messages.map((m) =>
-        m.role === "tool"
+        m.role === "assistant" && m.assistantToolCalls?.length
           ? {
-              role: "tool",
-              tool_call_id: m.toolCallId ?? "call_0",
-              name: m.toolName ?? "database_tool",
-              content: m.content,
+              role: "assistant",
+              content: null,
+              tool_calls: m.assistantToolCalls.map((tc) => ({
+                id: tc.id,
+                type: "function",
+                function: { name: tc.name, arguments: JSON.stringify(tc.arguments) },
+              })),
             }
-          : { role: m.role, content: m.content },
+          : m.role === "tool"
+            ? {
+                role: "tool",
+                tool_call_id: m.toolCallId ?? "call_0",
+                name: m.toolName ?? "database_tool",
+                content: m.content,
+              }
+            : { role: m.role, content: m.content },
       ),
     ];
 
