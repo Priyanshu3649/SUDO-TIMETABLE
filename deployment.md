@@ -1,21 +1,26 @@
-# Deployment
+# Deployment — SUDO TIMETABLE
 
-This project is designed for a small Ubuntu VPS using PM2, Nginx, Cloudflare, and PostgreSQL. It does not use Docker.
+This project is designed for an Ubuntu 22.04+ EC2 / VPS server using **PM2**, **Nginx**, **MySQL 8**, **Python (OR-Tools CP-SAT)**, and optional **Ollama** / **Cloudflare**.
 
-## Server Requirements
+---
+
+## 1. Server Requirements
 
 - Ubuntu 22.04 or newer
 - Node.js 20 LTS or newer
-- pnpm through Corepack
-- PostgreSQL 15 or newer
+- pnpm 9+ (via Corepack)
+- MySQL 8.0 or newer
+- Python 3.11+ & `python3-venv` (for the OR-Tools CP-SAT optimization service)
 - Nginx
 - PM2
 
-## Initial Setup
+---
+
+## 2. Initial Server Setup
 
 ```bash
 sudo apt update
-sudo apt install -y nginx postgresql postgresql-contrib
+sudo apt install -y nginx mysql-server python3 python3-venv python3-pip git
 
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt install -y nodejs
@@ -25,108 +30,155 @@ corepack prepare pnpm@9.15.4 --activate
 sudo npm install -g pm2
 ```
 
-Create the database and user:
+Create the MySQL 8 database and application user:
 
 ```bash
-sudo -u postgres psql
-CREATE DATABASE school_scheduler;
-CREATE USER school_scheduler_user WITH ENCRYPTED PASSWORD 'replace-this-password';
-GRANT ALL PRIVILEGES ON DATABASE school_scheduler TO school_scheduler_user;
-\q
+sudo mysql
 ```
 
-## Application Setup
+```sql
+CREATE DATABASE school_scheduler CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'sudo_timetable_user'@'localhost' IDENTIFIED BY 'replace-with-strong-password';
+GRANT ALL PRIVILEGES ON school_scheduler.* TO 'sudo_timetable_user'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+---
+
+## 3. Application Setup
 
 ```bash
-git clone <your-repository-url> /var/www/school-scheduler
-cd /var/www/school-scheduler
+sudo mkdir -p /var/www/sudo-timetable
+sudo chown -R $USER:$USER /var/www/sudo-timetable
+git clone https://github.com/Priyanshu3649/SUDO-TIMETABLE.git /var/www/sudo-timetable
+cd /var/www/sudo-timetable
+
 pnpm install
 cp server/.env.example server/.env
 cp client/.env.example client/.env
 ```
 
-Update `server/.env` with production secrets, the PostgreSQL connection string, and
-the allowed browser origins:
+Edit `server/.env` with production values (never commit `.env` files):
+
+- `DATABASE_URL="mysql://sudo_timetable_user:replace-with-strong-password@127.0.0.1:3306/school_scheduler"`
+- `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET` (strong random 64+ char strings)
+- `CLIENT_ORIGINS=https://your-domain.com,http://3.110.56.128`
+- `SOLVER_SERVICE_URL=http://127.0.0.1:8001`
+- Optional: `OLLAMA_BASE_URL=http://127.0.0.1:11434`, `SMTP_*`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`
+
+Push the Prisma schema to MySQL and build all workspaces:
 
 ```bash
-CLIENT_ORIGINS=http://localhost:5173,http://192.168.29.56:5173,https://schedule.rikon-karmakar.quest
+cd /var/www/sudo-timetable/server
+npx prisma db push
+npx prisma generate
+cd /var/www/sudo-timetable
+
+pnpm build
 ```
 
-Each value must be a full `http` or `https` origin. Credentialed API requests and
-Socket.IO connections are rejected when the browser origin is not in this list.
+---
+
+## 4. Python OR-Tools Solver Service (Recommended)
 
 ```bash
-pnpm build
+cd /var/www/sudo-timetable/solver
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+deactivate
+```
+
+Start the solver with PM2:
+
+```bash
+pm2 start /var/www/sudo-timetable/solver/.venv/bin/uvicorn \
+  --name sudo-timetable-solver \
+  --cwd /var/www/sudo-timetable/solver \
+  -- main:app --host 127.0.0.1 --port 8001
+```
+
+---
+
+## 5. Start API Server with PM2
+
+`ecosystem.config.js` starts `school-scheduler-api` on port `4000` (matching `nginx.conf` upstream `127.0.0.1:4000`).  
+If you change `PORT` in `ecosystem.config.js` (e.g., to `5004`), update the `proxy_pass` port in `nginx.conf` to match.
+
+```bash
+cd /var/www/sudo-timetable
 pm2 start ecosystem.config.js
 pm2 save
 pm2 startup
 ```
 
-## Nginx
+---
 
-Copy the provided config and update `server_name`:
+## 6. Nginx Configuration
+
+Copy `nginx.conf`, update `server_name` and `root /var/www/sudo-timetable/client/dist;`, then test and reload Nginx:
 
 ```bash
-sudo cp nginx.conf /etc/nginx/sites-available/school-scheduler
-sudo ln -s /etc/nginx/sites-available/school-scheduler /etc/nginx/sites-enabled/school-scheduler
+sudo cp /var/www/sudo-timetable/nginx.conf /etc/nginx/sites-available/sudo-timetable
+sudo ln -sf /etc/nginx/sites-available/sudo-timetable /etc/nginx/sites-enabled/sudo-timetable
+sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-The frontend is served from `client/dist`. API traffic is proxied to `127.0.0.1:4000`.
+Nginx serves the React SPA from `client/dist` and proxies `/api/`, `/socket.io/`, and `/health` to the Node.js API.
 
-## Cloudflare
+---
 
-- Point the domain DNS record to the VPS public IP.
-- Enable proxying for the DNS record.
-- Use SSL/TLS mode `Full (strict)` when an origin certificate is installed.
-- Keep WebSockets enabled for Socket.IO.
-- Add a firewall rule or rate limiting for `/api/auth/*` once authentication is implemented.
+## 7. Cloudflare / HTTPS (Optional)
 
-## Updating
+- Point your domain DNS `A` record to the EC2 public IP (`3.110.56.128`).
+- Enable SSL/TLS `Full (strict)` with an origin certificate or Certbot (`sudo apt install -y certbot python3-certbot-nginx`).
+- Keep WebSockets enabled for Socket.IO real-time updates.
+
+---
+
+## 8. Updating the Deployment
 
 ```bash
-cd /var/www/school-scheduler
-git pull
+cd /var/www/sudo-timetable
+git pull origin main
 pnpm install
+cd server && npx prisma db push && npx prisma generate && cd ..
 pnpm build
 pm2 reload ecosystem.config.js
+pm2 restart sudo-timetable-solver
+sudo systemctl reload nginx
 ```
 
-## Useful Commands
+---
+
+## 9. Useful Operations Commands
 
 ```bash
 pm2 status
 pm2 logs school-scheduler-api
+pm2 logs sudo-timetable-solver
 pm2 restart school-scheduler-api
-sudo nginx -t
-sudo systemctl reload nginx
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-## Database Backups
+---
 
-Daily MySQL 8 backups are handled by `scripts/backup-mysql.sh`, which produces
-timestamped gzip dumps in `BACKUP_DIR` (default `./backups`), verifies each
-archive, and prunes files older than `RETENTION_DAYS` (default 14 days).
-Connection details are read from `DATABASE_URL` (or `DB_HOST`/`DB_PORT`/
-`DB_USER`/`DB_PASSWORD`/`DB_NAME`) — no secrets are stored in the scripts.
+## 10. MySQL 8 Backups & Restore
 
-Schedule the daily run with cron:
+Daily MySQL 8 backups are handled by `scripts/backup-mysql.sh`, which writes timestamped gzip dumps into `BACKUP_DIR` (default `./backups`), verifies each archive, and prunes dumps older than `RETENTION_DAYS` (default `14` days).
+
+Schedule daily backups via cron:
 
 ```cron
-# /etc/cron.d/school-scheduler-backup
-0 2 * * * root cd /var/www/school-scheduler && /usr/bin/env bash -lc 'set -a; . ./server/.env; set +a; scripts/backup-mysql.sh >> /var/log/school-scheduler-backup.log 2>&1'
+# /etc/cron.d/sudo-timetable-backup
+0 2 * * * root cd /var/www/sudo-timetable && /usr/bin/env bash -lc 'set -a; . ./server/.env; set +a; scripts/backup-mysql.sh >> /var/log/sudo-timetable-backup.log 2>&1'
 ```
 
-Or with a systemd timer (`school-scheduler-backup.timer`, `OnCalendar=*-*-* 02:00:00`).
-Both variants, and the full restore drill, are documented in
-`scripts/README.md`.
-
-Restore a dump (destructive — requires `--yes`):
+Restore from a backup (destructive — requires `--yes`):
 
 ```bash
 scripts/restore-mysql.sh --yes backups/school_scheduler-YYYYmmdd-HHMMSS.sql.gz
 ```
-
-Periodically verify backups by restoring the newest dump into a scratch
-database (see `scripts/README.md`, "Testing a Restore").
