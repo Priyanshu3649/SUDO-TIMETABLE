@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { DataGrid } from "@/components/data-grid/DataGrid";
-import { Input } from "@/components/ui/input";
 import { TypeaheadSelect } from "@/components/ui/typeahead-select";
 import { useToast } from "@/components/ui/toast";
 import { useScheduleResources, useResourceMutations } from "@/features/schedules/schedule-hooks";
@@ -62,35 +61,62 @@ export const SubjectsPage = () => {
       </div>
 
       {/* Add form */}
-      <form className="border border-[#B8C4CC] bg-[#F8F7C9] p-3 space-y-2" onSubmit={handleCreate}>
+      <form className="border border-[#B8C4CC] bg-[#F8F7C9] p-3 space-y-3" onSubmit={handleCreate}>
         <p className="text-xs font-semibold text-[#2454D7] uppercase">Add Subject</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          <div>
-            <label className="block text-xs font-medium text-[#555F68] mb-0.5">Name *</label>
-            <Input required value={form.name} onChange={e => setForm(p=>({...p,name:e.target.value}))} />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
+          <div className="flex items-center gap-2">
+            <label className="w-36 shrink-0 text-right text-xs font-medium text-[#555F68]">Name *</label>
+            <input
+              className="h-8 min-w-0 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs focus:outline-none focus:border-[#2454D7]"
+              required
+              value={form.name}
+              onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
+            />
           </div>
-          <div>
-            <label className="block text-xs font-medium text-[#555F68] mb-0.5">Short Code *</label>
-            <Input className="font-mono uppercase" required maxLength={8} value={form.shortCode} onChange={e => setForm(p=>({...p,shortCode:e.target.value.toUpperCase()}))} />
+          <div className="flex items-center gap-2">
+            <label className="w-36 shrink-0 text-right text-xs font-medium text-[#555F68]">Short Code *</label>
+            <input
+              className="h-8 min-w-0 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs font-mono uppercase focus:outline-none focus:border-[#2454D7]"
+              required
+              maxLength={8}
+              value={form.shortCode}
+              onChange={e => setForm(p => ({ ...p, shortCode: e.target.value.toUpperCase() }))}
+            />
           </div>
-          <div>
-            <label className="block text-xs font-medium text-[#555F68] mb-0.5">Category</label>
-            <TypeaheadSelect ariaLabel="Subject category" value={form.category} onChange={e => setForm(p=>({...p,category:e.target.value as Category, maxConcurrentClasses: e.target.value === "Sports" ? 4 : 1}))}>
+          <div className="flex items-center gap-2">
+            <label className="w-36 shrink-0 text-right text-xs font-medium text-[#555F68]">Category</label>
+            <TypeaheadSelect
+              ariaLabel="Subject category"
+              className="min-w-0 flex-1"
+              value={form.category}
+              onChange={e => setForm(p => ({ ...p, category: e.target.value as Category, maxConcurrentClasses: e.target.value === "Sports" ? 4 : 1 }))}
+            >
               {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
             </TypeaheadSelect>
           </div>
-          <div>
-            <label className="block text-xs font-medium text-[#555F68] mb-0.5">
-              Max Concurrent Classes
-              <span className="ml-1 text-[9px] text-[#555F68]">(Library=3, Sports=4, Lab=1)</span>
+          <div className="flex items-center gap-2">
+            <label
+              className="w-36 shrink-0 text-right text-xs font-medium text-[#555F68]"
+              title="Library=3, Sports=4, Lab=1"
+            >
+              Max Concurrent *
             </label>
-            <Input type="number" min={1} max={99} value={form.maxConcurrentClasses} onChange={e => setForm(p=>({...p,maxConcurrentClasses:parseInt(e.target.value)||1}))} />
+            <input
+              className="h-8 min-w-0 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs focus:outline-none focus:border-[#2454D7]"
+              type="number"
+              min={1}
+              max={99}
+              title="Library=3, Sports=4, Lab=1"
+              value={form.maxConcurrentClasses}
+              onChange={e => setForm(p => ({ ...p, maxConcurrentClasses: parseInt(e.target.value) || 1 }))}
+            />
           </div>
-          <div className="flex items-end">
-            <button className="w-full flex items-center justify-center gap-1 bg-[#2454D7] text-white px-3 py-1.5 text-xs font-medium hover:bg-[#1a3fa0] disabled:opacity-50" disabled={mutations.createSubject.isPending} type="submit">
-              <Plus size={12} /> Add Subject
-            </button>
-          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button className="flex items-center justify-center gap-1 bg-[#2454D7] text-white px-3 py-1 text-xs font-medium hover:bg-[#1a3fa0] disabled:opacity-50" disabled={mutations.createSubject.isPending} type="submit">
+            <Plus size={12} /> Add Subject
+          </button>
+          <span className="text-[11px] text-[#555F68]">Hint: Max Concurrent — Library=3, Sports=4, Lab=1</span>
         </div>
       </form>
 

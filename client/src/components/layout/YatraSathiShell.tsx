@@ -3,7 +3,12 @@
  * Does NOT render any navigation bars. The AppShell handles TopNav + Sidebar.
  * This component only provides the action toolbar, right panel, and status footer.
  */
+import { GripVertical, Sliders } from "lucide-react";
 import type { ReactNode } from "react";
+import { useLocation } from "react-router";
+
+import { HelpTip, getPageHelp } from "@/components/ui/help-tip";
+import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 
 interface YatraSathiShellProps {
   /** @deprecated — no-op, navigation is handled by AppShell */
@@ -29,12 +34,46 @@ export function YatraSathiShell({
   footerText,
   children,
 }: YatraSathiShellProps) {
+  const location = useLocation();
+  const pageHelp = getPageHelp(location.pathname);
+  const { isDeveloperView, state, setRightPanelWidth, setCustomizerOpen } = useDeveloperMode();
+
+  const startRightResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = state.rightPanelWidth;
+    const onMove = (moveEvt: MouseEvent) => {
+      setRightPanelWidth(startWidth - (moveEvt.clientX - startX));
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
   return (
     <div className="flex min-h-full flex-col bg-[#C9DFEF]">
       {/* Optional action toolbar */}
-      {toolbarActions && (
+      {(toolbarActions || isDeveloperView) && (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-[#B8C4CC] bg-[#EAF4F6] px-3 py-1.5">
-          {toolbarActions}
+          <div className="flex flex-1 flex-wrap items-center gap-1.5 min-w-0">
+            {toolbarActions}
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isDeveloperView && (
+              <button
+                type="button"
+                onClick={() => setCustomizerOpen(true)}
+                className="inline-flex items-center gap-1 rounded border border-amber-500 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-[#111827] hover:bg-amber-200"
+              >
+                <Sliders size={10} />
+                Customize View
+              </button>
+            )}
+            <HelpTip {...pageHelp} />
+          </div>
         </div>
       )}
 
@@ -42,8 +81,20 @@ export function YatraSathiShell({
       <div className="flex flex-1 gap-2 p-2 min-h-0">
         <div className="min-w-0 flex-1">{children}</div>
         {rightPanel && (
-          <aside className="w-60 shrink-0 border border-[#B8C4CC] bg-[#EAF4F6] p-2">
-            {rightPanel}
+          <aside
+            style={{ width: state.rightPanelWidth }}
+            className="relative shrink-0 border border-[#B8C4CC] bg-[#EAF4F6] p-2"
+          >
+            {isDeveloperView && (
+              <div
+                onMouseDown={startRightResize}
+                title="Drag horizontally to resize panel"
+                className="absolute top-0 left-0 bottom-0 flex w-2.5 cursor-grab active:cursor-grabbing items-center justify-center bg-amber-400/20 hover:bg-amber-400/50 transition-colors"
+              >
+                <GripVertical size={10} className="text-amber-800" />
+              </div>
+            )}
+            <div className={isDeveloperView ? "pl-1.5" : ""}>{rightPanel}</div>
           </aside>
         )}
       </div>

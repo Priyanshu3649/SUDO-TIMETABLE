@@ -5,14 +5,26 @@ import {
   Calendar,
   CheckCircle,
   Clock,
+  Sliders,
   Users,
 } from "lucide-react";
 import { Link } from "react-router";
 
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
+import { HelpTip } from "@/components/ui/help-tip";
+import {
+  DonutPieChart,
+  HorizontalBarChart,
+  VerticalColumnChart,
+} from "@/components/ui/powerbi-charts";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useDashboardStats } from "@/features/analytics/analytics-hooks";
+import {
+  useDashboardStats,
+  useRoomUtilization,
+  useTeacherWorkload,
+} from "@/features/analytics/analytics-hooks";
 import { useAuth } from "@/features/auth/auth-context";
+import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 import { useSchool } from "@/features/schools/school-context";
 
 function StatCard({
@@ -63,6 +75,36 @@ export const DashboardPage = () => {
   const { user } = useAuth();
   const { activeSchoolId } = useSchool();
   const { data: stats, isLoading } = useDashboardStats();
+  const { data: workload = [] } = useTeacherWorkload();
+  const { data: rooms = [] } = useRoomUtilization();
+  const { isDeveloperView, setCustomizerOpen } = useDeveloperMode();
+
+  const departmentChartData = Object.entries(
+    workload.reduce<Record<string, number>>((acc, w) => {
+      const dept = w.department || "General";
+      acc[dept] = (acc[dept] ?? 0) + w.scheduledPeriods;
+      return acc;
+    }, {}),
+  )
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value);
+
+  const topTeachersData = [...workload]
+    .sort((a, b) => b.scheduledPeriods - a.scheduledPeriods)
+    .slice(0, 8)
+    .map((w) => ({ label: w.fullName, value: w.scheduledPeriods }));
+
+  const roomUtilData = [...rooms]
+    .sort((a, b) => b.utilizationPct - a.utilizationPct)
+    .slice(0, 10)
+    .map((r) => ({ label: r.roomNumber, value: r.utilizationPct }));
+
+  const opsStatusData = [
+    { label: "Substitutions Assigned", value: stats?.substitutionsAssigned ?? 0, color: "#10B981" },
+    { label: "Pending Substitutions", value: stats?.pendingSubstitutions ?? 0, color: "#F59E0B" },
+    { label: "Unresolved Subs", value: stats?.unresolvedSubstitutions ?? 0, color: "#EF4444" },
+    { label: "Pending Approvals", value: stats?.pendingApprovals ?? 0, color: "#6366F1" },
+  ];
 
   const today = new Date().toLocaleDateString("en-IN", {
     weekday: "long",
@@ -87,21 +129,33 @@ export const DashboardPage = () => {
     >
       <div className="space-y-4">
         {/* Welcome strip */}
-        <div className="bg-[#2454D7] px-3 py-2 flex items-center justify-between">
+        <div className="bg-[#2454D7] px-3 py-2 flex items-center justify-between gap-2">
           <div>
             <h1 className="text-sm font-semibold text-white">
               Welcome back{user?.email ? `, ${user.email.split("@")[0]}` : ""}
             </h1>
             <p className="text-[11px] text-blue-200">{today}</p>
           </div>
-          {!activeSchoolId && (
-            <Link
-              to="/schools/new"
-              className="bg-white text-[#2454D7] px-3 py-1 text-xs font-semibold hover:bg-[#EAF4F6]"
-            >
-              + Create School
-            </Link>
-          )}
+          <div className="flex items-center gap-2">
+            {isDeveloperView && (
+              <button
+                type="button"
+                onClick={() => setCustomizerOpen(true)}
+                className="inline-flex items-center gap-1 bg-amber-400 px-2.5 py-1 text-xs font-semibold text-[#111827] hover:bg-amber-300"
+              >
+                <Sliders size={12} />
+                Customize Layout &amp; Colors
+              </button>
+            )}
+            {!activeSchoolId && (
+              <Link
+                to="/schools/new"
+                className="bg-white text-[#2454D7] px-3 py-1 text-xs font-semibold hover:bg-[#EAF4F6]"
+              >
+                + Create School
+              </Link>
+            )}
+          </div>
         </div>
 
         {!activeSchoolId ? (
@@ -122,10 +176,16 @@ export const DashboardPage = () => {
           <>
             {/* Stats grid */}
             <div>
-              <div className="bg-[#D9D9D9] px-3 py-1 mb-2">
+              <div className="flex items-center justify-between bg-[#D9D9D9] px-3 py-1 mb-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#555F68]">
                   School Overview
                 </span>
+                <HelpTip
+                  title="School Overview"
+                  whatIsIt="Live counts of teachers, classes, subjects, rooms, scheduled periods, and today's substitutions for your active school."
+                  howToUse="Click any metric card to jump directly to its management page."
+                  whatItDoes="Queries the school's database records in real time."
+                />
               </div>
               {isLoading ? (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -150,8 +210,14 @@ export const DashboardPage = () => {
             {/* Alerts */}
             {!isLoading && ((stats?.pendingSubstitutions ?? 0) > 0 || (stats?.unresolvedSubstitutions ?? 0) > 0) && (
               <div className="space-y-1.5">
-                <div className="bg-[#D9D9D9] px-3 py-1">
+                <div className="flex items-center justify-between bg-[#D9D9D9] px-3 py-1">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-[#555F68]">Alerts</span>
+                  <HelpTip
+                    title="Operational Alerts"
+                    whatIsIt="Urgent items requiring immediate attention, such as unassigned substitutions or pending schedule approvals."
+                    howToUse="Click any alert banner to open the corresponding resolution screen."
+                    whatItDoes="Monitors daily absences, substitutions, and approval queues."
+                  />
                 </div>
                 {(stats?.pendingSubstitutions ?? 0) > 0 && (
                   <Link to="/substitutions" className="flex items-center gap-3 border border-yellow-300 bg-yellow-50 px-3 py-2 hover:bg-yellow-100">
@@ -180,10 +246,57 @@ export const DashboardPage = () => {
               </div>
             )}
 
+            {/* Power BI Analytical Overview */}
+            <div>
+              <div className="flex items-center justify-between bg-[#D9D9D9] px-3 py-1 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#555F68]">
+                  Analytical Dashboard (Power BI View)
+                </span>
+                <HelpTip
+                  title="Analytical Dashboard"
+                  whatIsIt="Interactive visual breakdown of department workload, top teacher schedules, room utilization, and substitution operations."
+                  howToUse="Hover over any slice or bar to inspect exact counts and percentages."
+                  whatItDoes="Aggregates live MySQL timetable and substitution records into visual charts."
+                />
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <DonutPieChart
+                  title="Department Lecture Share"
+                  subtitle="Published weekly periods by department"
+                  data={departmentChartData}
+                  centerLabel="Lectures"
+                />
+                <HorizontalBarChart
+                  title="Top Teachers by Workload"
+                  subtitle="Weekly scheduled periods per teacher"
+                  data={topTeachersData}
+                  unit=" pds"
+                />
+                <VerticalColumnChart
+                  title="Room Utilization"
+                  subtitle="Percentage of published slots using each room"
+                  data={roomUtilData}
+                  unit="%"
+                />
+                <DonutPieChart
+                  title="Daily Operations & Approvals"
+                  subtitle="Substitutions and pending requests"
+                  data={opsStatusData}
+                  centerLabel="Items"
+                />
+              </div>
+            </div>
+
             {/* Quick actions */}
             <div>
-              <div className="bg-[#D9D9D9] px-3 py-1 mb-2">
+              <div className="flex items-center justify-between bg-[#D9D9D9] px-3 py-1 mb-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#555F68]">Quick Actions</span>
+                <HelpTip
+                  title="Quick Actions"
+                  whatIsIt="One-click shortcuts to the most common daily timetabling and academic operations."
+                  howToUse="Click any action tile to navigate straight to that workflow."
+                  whatItDoes="Speeds up daily tasks like marking absences, assigning substitutions, or editing timetables."
+                />
               </div>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
                 <QuickAction label="Mark Teacher Absent" href="/absences" icon={AlertTriangle} />

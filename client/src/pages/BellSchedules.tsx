@@ -1,4 +1,4 @@
-import { Clock, Copy, Plus, Trash2 } from "lucide-react";
+import { Clock, Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
@@ -11,6 +11,7 @@ import {
   useCloneBellSchedule,
   useAddTimeBlock,
   useDeleteTimeBlock,
+  useSyncFromTimeSlots,
 } from "@/features/bell-schedules/bell-schedules-hooks";
 import type { BellSchedule, BellTimeBlock } from "@/features/bell-schedules/bell-schedules-api";
 import { useSchool } from "@/features/schools/school-context";
@@ -102,20 +103,20 @@ function AddTimeBlockForm({
   return (
     <form className="space-y-3 p-3 bg-[#F8F7C9] border border-[#D9D9D9]" onSubmit={handleSubmit}>
       <p className="text-xs font-semibold text-[#2454D7] uppercase">Add Time Block</p>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label className="block text-xs font-medium text-[#555F68] mb-0.5">Label *</label>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
+        <div className="flex items-center gap-2">
+          <label className="w-28 shrink-0 text-right text-xs font-medium text-[#555F68]">Label *</label>
           <input
-            className="w-full border border-[#B8C4CC] bg-white px-2 py-1 text-sm focus:outline-none focus:border-[#2454D7]"
+            className="h-8 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs focus:outline-none focus:border-[#2454D7]"
             required
             value={form.label}
             onChange={(e) => setForm((p) => ({ ...p, label: e.target.value }))}
           />
         </div>
-        <div>
-          <label className="block text-xs font-medium text-[#555F68] mb-0.5">Type</label>
+        <div className="flex items-center gap-2">
+          <label className="w-28 shrink-0 text-right text-xs font-medium text-[#555F68]">Type</label>
           <TypeaheadSelect
-            className="w-full"
+            className="h-8 flex-1"
             value={form.blockType}
             onChange={(e) => setForm((p) => ({ ...p, blockType: e.target.value }))}
           >
@@ -124,10 +125,10 @@ function AddTimeBlockForm({
             )}
           </TypeaheadSelect>
         </div>
-        <div>
-          <label className="block text-xs font-medium text-[#555F68] mb-0.5">Start Time *</label>
+        <div className="flex items-center gap-2">
+          <label className="w-28 shrink-0 text-right text-xs font-medium text-[#555F68]">Start Time *</label>
           <input
-            className="w-full border border-[#B8C4CC] bg-white px-2 py-1 text-sm font-mono focus:outline-none focus:border-[#2454D7]"
+            className="h-8 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs font-mono focus:outline-none focus:border-[#2454D7]"
             pattern="\d{2}:\d{2}"
             placeholder="HH:MM"
             required
@@ -135,10 +136,10 @@ function AddTimeBlockForm({
             onChange={(e) => setForm((p) => ({ ...p, startTime: e.target.value }))}
           />
         </div>
-        <div>
-          <label className="block text-xs font-medium text-[#555F68] mb-0.5">End Time *</label>
+        <div className="flex items-center gap-2">
+          <label className="w-28 shrink-0 text-right text-xs font-medium text-[#555F68]">End Time *</label>
           <input
-            className="w-full border border-[#B8C4CC] bg-white px-2 py-1 text-sm font-mono focus:outline-none focus:border-[#2454D7]"
+            className="h-8 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs font-mono focus:outline-none focus:border-[#2454D7]"
             pattern="\d{2}:\d{2}"
             placeholder="HH:MM"
             required
@@ -146,20 +147,20 @@ function AddTimeBlockForm({
             onChange={(e) => setForm((p) => ({ ...p, endTime: e.target.value }))}
           />
         </div>
-        <div>
-          <label className="block text-xs font-medium text-[#555F68] mb-0.5">Period #</label>
+        <div className="flex items-center gap-2">
+          <label className="w-28 shrink-0 text-right text-xs font-medium text-[#555F68]">Period #</label>
           <input
-            className="w-full border border-[#B8C4CC] bg-white px-2 py-1 text-sm focus:outline-none"
+            className="h-8 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs focus:outline-none focus:border-[#2454D7]"
             placeholder="e.g. 1"
             type="number"
             value={form.periodNumber}
             onChange={(e) => setForm((p) => ({ ...p, periodNumber: e.target.value }))}
           />
         </div>
-        <div>
-          <label className="block text-xs font-medium text-[#555F68] mb-0.5">Sort Order</label>
+        <div className="flex items-center gap-2">
+          <label className="w-28 shrink-0 text-right text-xs font-medium text-[#555F68]">Sort Order</label>
           <input
-            className="w-full border border-[#B8C4CC] bg-white px-2 py-1 text-sm focus:outline-none"
+            className="h-8 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs focus:outline-none focus:border-[#2454D7]"
             type="number"
             value={form.sortOrder}
             onChange={(e) => setForm((p) => ({ ...p, sortOrder: parseInt(e.target.value) || 0 }))}
@@ -204,11 +205,25 @@ function ScheduleCard({
   const [expanded, setExpanded] = useState(false);
   const [addingBlock, setAddingBlock] = useState(false);
   const deleteBlock = useDeleteTimeBlock(schedule.id);
+  const syncSlots = useSyncFromTimeSlots();
   const { showToast } = useToast();
 
   const handleDeleteBlock = (blockId: string) => {
     deleteBlock.mutate(blockId, {
       onSuccess: () => showToast({ title: "Block removed", variant: "success" }),
+    });
+  };
+
+  const handleSyncFromTimetable = () => {
+    syncSlots.mutate(schedule.id, {
+      onSuccess: (updated) => {
+        showToast({
+          title: "Synced with actual timetable slots",
+          description: `Loaded ${updated?.timeBlocks.length ?? 0} periods/breaks from your school timetable.`,
+          variant: "success",
+        });
+      },
+      onError: (err) => showToast({ title: "Sync failed", description: String(err), variant: "warning" }),
     });
   };
 
@@ -254,11 +269,21 @@ function ScheduleCard({
 
       {expanded && (
         <div>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-[#D9D9D9]/40 border-b border-[#D9D9D9]">
+          <div className="flex items-center gap-3 px-3 py-1.5 bg-[#D9D9D9]/40 border-b border-[#D9D9D9]">
             <span className="text-xs font-semibold text-[#555F68] uppercase tracking-wide">
               Time Blocks ({schedule.timeBlocks.length})
             </span>
-            <span className="ml-auto">
+            <span className="ml-auto flex items-center gap-3">
+              <button
+                className="flex items-center gap-1 text-xs font-medium text-[#26394B] hover:text-[#2454D7] hover:underline disabled:opacity-50"
+                disabled={syncSlots.isPending}
+                onClick={handleSyncFromTimetable}
+                type="button"
+                title="Replace blocks with the school's actual timetable periods"
+              >
+                <RefreshCw size={12} className={syncSlots.isPending ? "animate-spin" : ""} />
+                {syncSlots.isPending ? "Syncing…" : "Sync from Timetable Slots"}
+              </button>
               <button
                 className="flex items-center gap-1 text-xs text-[#2454D7] hover:underline"
                 onClick={() => setAddingBlock(true)}
@@ -367,26 +392,30 @@ export const BellSchedulesPage = () => {
         {/* Create form */}
         {creating && (
           <form
-            className="border border-[#B8C4CC] bg-[#F8F7C9] p-3 space-y-2"
+            className="border border-[#B8C4CC] bg-[#F8F7C9] p-3 space-y-3"
             onSubmit={handleCreate}
           >
             <p className="text-xs font-semibold text-[#2454D7] uppercase">New Bell Schedule</p>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-medium text-[#555F68] mb-0.5">Schedule Name *</label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
+              <div className="flex items-center gap-2">
+                <label className="w-28 shrink-0 text-right text-xs font-medium text-[#555F68]">
+                  Schedule Name *
+                </label>
                 <input
                   autoFocus
-                  className="w-full border border-[#B8C4CC] bg-white px-2 py-1 text-sm focus:outline-none focus:border-[#2454D7]"
+                  className="h-8 min-w-0 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs focus:outline-none focus:border-[#2454D7]"
                   placeholder="e.g. Regular Day Schedule"
                   required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium text-[#555F68] mb-0.5">Template Type</label>
+              <div className="flex items-center gap-2">
+                <label className="w-28 shrink-0 text-right text-xs font-medium text-[#555F68]">
+                  Template Type
+                </label>
                 <TypeaheadSelect
-                  className="w-full"
+                  className="min-w-0 flex-1"
                   value={newType}
                   onChange={(e) => setNewType(e.target.value)}
                 >

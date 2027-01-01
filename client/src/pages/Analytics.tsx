@@ -2,6 +2,11 @@ import { BarChart2, Users } from "lucide-react";
 
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
 import { DataGrid } from "@/components/data-grid/DataGrid";
+import {
+  DonutPieChart,
+  HorizontalBarChart,
+  VerticalColumnChart,
+} from "@/components/ui/powerbi-charts";
 import { useDashboardStats, useTeacherWorkload, useRoomUtilization } from "@/features/analytics/analytics-hooks";
 import { useSchool } from "@/features/schools/school-context";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,6 +53,40 @@ export const AnalyticsPage = () => {
             ))}
           </div>
         )}
+
+        {/* Power BI Charts */}
+        <div className="grid gap-3 md:grid-cols-3">
+          <DonutPieChart
+            title="Department Workload"
+            subtitle="Published periods by department"
+            data={Object.entries(
+              (workload ?? []).reduce<Record<string, number>>((acc, w) => {
+                const dept = w.department || "General";
+                acc[dept] = (acc[dept] ?? 0) + w.scheduledPeriods;
+                return acc;
+              }, {}),
+            ).map(([label, value]) => ({ label, value }))}
+            centerLabel="Periods"
+          />
+          <HorizontalBarChart
+            title="Top Teachers (Periods)"
+            subtitle="Highest weekly scheduled load"
+            data={[...(workload ?? [])]
+              .sort((a, b) => b.scheduledPeriods - a.scheduledPeriods)
+              .slice(0, 8)
+              .map((w) => ({ label: w.fullName, value: w.scheduledPeriods }))}
+            unit=" pds"
+          />
+          <VerticalColumnChart
+            title="Room Utilization (%)"
+            subtitle="Top occupied rooms"
+            data={[...(rooms ?? [])]
+              .sort((a, b) => b.utilizationPct - a.utilizationPct)
+              .slice(0, 8)
+              .map((r) => ({ label: r.roomNumber, value: r.utilizationPct }))}
+            unit="%"
+          />
+        </div>
 
         {/* Teacher workload */}
         <div>

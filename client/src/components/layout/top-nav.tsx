@@ -1,8 +1,10 @@
-import { GraduationCap } from "lucide-react";
+import { Code2, GraduationCap, Sliders, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, NavLink, useLocation } from "react-router";
 
-import { useSchool } from "@/features/schools/school-context";
+import { HelpTip, getPageHelp } from "@/components/ui/help-tip";
+import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 import { cn } from "@/lib/utils";
 
 import { SchoolSwitcher } from "./school-switcher";
@@ -17,50 +19,67 @@ import {
 } from "./nav-config";
 import type { AuthRole } from "@/features/auth/auth-types";
 
-/** Single dropdown panel for one top-menu item */
+/** Single dropdown panel for one top-menu item (rendered in a Portal so it floats above everything) */
 function TopMenuDropdown({
   menu,
   role,
+  anchorRect,
+  onMouseEnter,
+  onMouseLeave,
   onClose,
 }: {
   menu: TopMenu;
   role: AuthRole | null | undefined;
+  anchorRect: DOMRect | null;
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
   onClose: () => void;
 }) {
   const groups = filterDropdownGroups(menu.dropdownGroups, role);
-  if (groups.length === 0) return null;
+  if (groups.length === 0 || !anchorRect) return null;
 
-  return (
-    <div className="absolute left-0 top-full z-50 min-w-[220px] border border-[#B8C4CC] bg-white shadow-xl">
-      {groups.map((group, gi) => (
-        <div key={group.id}>
-          {group.label && (
-            <div className="bg-[#EAF4F6] border-b border-[#D9D9D9] px-3 py-1">
-              <span className="text-[9px] font-semibold uppercase tracking-widest text-[#555F68]">
-                {group.label}
-              </span>
-            </div>
-          )}
-          {group.items.map((item) => (
-            <NavLink
-              key={item.id}
-              to={item.href}
-              onClick={onClose}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-2 px-3 py-1.5 text-xs text-[#111827] hover:bg-[#EAF4F6] hover:text-[#2454D7] border-b border-[#D9D9D9] last:border-0",
-                  isActive && "bg-[#EAF4F6] text-[#2454D7] font-semibold",
-                )
-              }
-            >
-              {item.icon && <item.icon size={13} className="shrink-0 text-[#555F68]" />}
-              {item.label}
-            </NavLink>
-          ))}
-          {gi < groups.length - 1 && <div className="h-0.5 bg-[#D9D9D9] my-0.5" />}
-        </div>
-      ))}
-    </div>
+  const left = Math.max(8, Math.min(anchorRect.left, window.innerWidth - 236));
+  const top = anchorRect.bottom - 2;
+
+  return createPortal(
+    <div
+      style={{ position: "fixed", top, left, zIndex: 9999 }}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      className="pt-[2px]"
+    >
+      <div className="min-w-[228px] max-h-[80vh] overflow-y-auto border border-[#B8C4CC] bg-white shadow-2xl">
+        {groups.map((group, gi) => (
+          <div key={group.id}>
+            {group.label && (
+              <div className="bg-[#EAF4F6] border-b border-[#D9D9D9] px-3 py-1">
+                <span className="text-[9px] font-semibold uppercase tracking-widest text-[#555F68]">
+                  {group.label}
+                </span>
+              </div>
+            )}
+            {group.items.map((item) => (
+              <NavLink
+                key={item.id}
+                to={item.href}
+                onClick={onClose}
+                className={({ isActive }) =>
+                  cn(
+                    "flex items-center gap-2 px-3 py-1.5 text-xs text-[#111827] hover:bg-[#EAF4F6] hover:text-[#2454D7] border-b border-[#D9D9D9] last:border-0",
+                    isActive && "bg-[#EAF4F6] text-[#2454D7] font-semibold",
+                  )
+                }
+              >
+                {item.icon && <item.icon size={13} className="shrink-0 text-[#555F68]" />}
+                {item.label}
+              </NavLink>
+            ))}
+            {gi < groups.length - 1 && <div className="h-0.5 bg-[#D9D9D9] my-0.5" />}
+          </div>
+        ))}
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -70,31 +89,38 @@ function TopMenuItem({
   isActive,
   isOpen,
   onOpen,
-  onClose,
+  onCancelClose,
+  onScheduleClose,
+  onCloseImmediate,
   role,
 }: {
   menu: TopMenu;
   isActive: boolean;
   isOpen: boolean;
   onOpen: () => void;
-  onClose: () => void;
+  onCancelClose: () => void;
+  onScheduleClose: () => void;
+  onCloseImmediate: () => void;
   role: AuthRole | null | undefined;
 }) {
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const triggerRef = useRef<HTMLDivElement | null>(null);
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const hasChildren = filterDropdownGroups(menu.dropdownGroups, role).length > 0;
 
-  const startClose = () => {
-    closeTimer.current = setTimeout(onClose, 150);
-  };
-  const cancelClose = () => {
-    if (closeTimer.current) clearTimeout(closeTimer.current);
+  const openWithRect = () => {
+    onCancelClose();
+    if (triggerRef.current) {
+      setAnchorRect(triggerRef.current.getBoundingClientRect());
+    }
+    onOpen();
   };
 
   return (
     <div
+      ref={triggerRef}
       className="relative h-full flex"
-      onMouseEnter={() => { cancelClose(); onOpen(); }}
-      onMouseLeave={startClose}
+      onMouseEnter={openWithRect}
+      onMouseLeave={onScheduleClose}
     >
       {menu.href ? (
         <Link
@@ -105,7 +131,7 @@ function TopMenuItem({
               ? "border-white text-white bg-white/10"
               : "border-transparent text-blue-100 hover:text-white hover:bg-white/8",
           )}
-          onClick={onClose}
+          onClick={onCloseImmediate}
         >
           <menu.icon size={13} />
           {menu.label}
@@ -121,7 +147,7 @@ function TopMenuItem({
               ? "border-white text-white bg-white/10"
               : "border-transparent text-blue-100 hover:text-white hover:bg-white/8",
           )}
-          onClick={onOpen}
+          onClick={openWithRect}
           type="button"
         >
           <menu.icon size={13} />
@@ -133,12 +159,14 @@ function TopMenuItem({
       )}
 
       {isOpen && hasChildren && (
-        <div
-          onMouseEnter={cancelClose}
-          onMouseLeave={startClose}
-        >
-          <TopMenuDropdown menu={menu} role={role} onClose={onClose} />
-        </div>
+        <TopMenuDropdown
+          menu={menu}
+          role={role}
+          anchorRect={anchorRect}
+          onMouseEnter={onCancelClose}
+          onMouseLeave={onScheduleClose}
+          onClose={onCloseImmediate}
+        />
       )}
     </div>
   );
@@ -147,10 +175,29 @@ function TopMenuItem({
 /** Permanent horizontal primary navigation bar */
 export function TopNav({ role }: { role: AuthRole | null | undefined }) {
   const location = useLocation();
-  const { memberships, activeSchoolId } = useSchool();
   const activeMenuId = getActiveMenuId(location.pathname);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menus = filterMenusByRole(TOP_MENUS, role);
+  const { canUseDeveloperView, isDeveloperView, setViewMode, setCustomizerOpen } = useDeveloperMode();
+  const pageHelp = getPageHelp(location.pathname);
+
+  const cancelClose = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => setOpenMenuId(null), 220);
+  };
+
+  const closeImmediate = () => {
+    cancelClose();
+    setOpenMenuId(null);
+  };
 
   // Close on route change
   useEffect(() => { setOpenMenuId(null); }, [location.pathname]);
@@ -161,8 +208,6 @@ export function TopNav({ role }: { role: AuthRole | null | undefined }) {
     document.addEventListener("keydown", h);
     return () => document.removeEventListener("keydown", h);
   }, []);
-
-  const schoolName = memberships.find((m) => m.schoolId === activeSchoolId)?.school.name;
 
   return (
     <header className="sticky top-0 z-40 h-10 flex items-stretch bg-[#26394B] border-b border-[#1a3a52] select-none">
@@ -187,8 +232,13 @@ export function TopNav({ role }: { role: AuthRole | null | undefined }) {
             menu={menu}
             isActive={menu.id === activeMenuId}
             isOpen={openMenuId === menu.id}
-            onOpen={() => setOpenMenuId(menu.id)}
-            onClose={() => setOpenMenuId(null)}
+            onOpen={() => {
+              cancelClose();
+              setOpenMenuId(menu.id);
+            }}
+            onCancelClose={cancelClose}
+            onScheduleClose={scheduleClose}
+            onCloseImmediate={closeImmediate}
             role={role}
           />
         ))}
@@ -196,15 +246,50 @@ export function TopNav({ role }: { role: AuthRole | null | undefined }) {
 
       {/* Right side controls */}
       <div className="flex items-center gap-2 px-2 border-l border-[#3a5a72] shrink-0">
-        {schoolName && (
-          <span className="hidden text-[10px] text-blue-200 lg:block max-w-[120px] truncate">
-            {schoolName}
-          </span>
+        {canUseDeveloperView && (
+          <div className="hidden md:flex items-center gap-1 rounded border border-[#3a5a72] bg-[#1b2b3a] p-0.5 text-[10px]">
+            <button
+              type="button"
+              onClick={() => setViewMode("user")}
+              className={cn(
+                "flex items-center gap-1 rounded px-1.5 py-0.5 font-medium transition-colors",
+                !isDeveloperView ? "bg-[#2454D7] text-white" : "text-blue-200 hover:text-white",
+              )}
+              title="Standard User View"
+            >
+              <User size={10} />
+              User
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("developer")}
+              className={cn(
+                "flex items-center gap-1 rounded px-1.5 py-0.5 font-medium transition-colors",
+                isDeveloperView ? "bg-amber-500 text-[#111827]" : "text-blue-200 hover:text-white",
+              )}
+              title="Super Admin Developer View (resize panels & customize colors)"
+            >
+              <Code2 size={10} />
+              Dev
+            </button>
+            {isDeveloperView && (
+              <button
+                type="button"
+                onClick={() => setCustomizerOpen(true)}
+                className="flex items-center gap-1 rounded bg-white/15 px-1.5 py-0.5 font-medium text-white hover:bg-white/25"
+                title="Customize layout & subject colors"
+              >
+                <Sliders size={10} />
+                Customize
+              </button>
+            )}
+          </div>
         )}
         <div className="hidden sm:block">
           <SchoolSwitcher />
         </div>
         <RoleSwitcher />
+        <HelpTip {...pageHelp} light />
         <ProfileMenu />
       </div>
     </header>

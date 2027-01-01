@@ -84,3 +84,8 @@ export const cloneBellScheduleController: RequestHandler = asyncHandler(async (r
   const data = await bellSchedulesService.clone(req.params.id!, name, getSchoolScopeFromRequest(req));
   sendData(res, req, data, 201);
 });
+
+export const syncFromTimeSlotsController: RequestHandler = asyncHandler(async (req, res) => {
+  const data = await bellSchedulesService.syncFromTimeSlots(req.params.id!, getSchoolScopeFromRequest(req));
+  sendData(res, req, data);
+});

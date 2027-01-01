@@ -9,3 +9,6 @@ export const useTeacherWorkload = () =>
 
 export const useRoomUtilization = () =>
   useQuery({ queryKey: ["analytics", "room-utilization"], queryFn: analyticsApi.roomUtilization });
+
+export const useSubstitutionFairness = () =>
+  useQuery({ queryKey: ["analytics", "substitution-fairness"], queryFn: analyticsApi.substitutionFairness });

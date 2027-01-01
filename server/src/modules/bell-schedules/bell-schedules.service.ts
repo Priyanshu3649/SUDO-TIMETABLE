@@ -245,4 +245,66 @@ export const bellSchedulesService = {
       include: { timeBlocks: { orderBy: { sortOrder: "asc" } } },
     });
   },
+
+  syncFromTimeSlots: async (id: string, scope: SchoolScope) => {
+    const schoolId = requireSchool(scope);
+    const prisma = await getPrisma();
+    const bs = await prisma.bellSchedule.findFirst({ where: { id, schoolId } });
+    if (!bs) throw new ApiError(404, "NOT_FOUND", "Bell schedule not found.");
+
+    const slots = await prisma.timeSlot.findMany({
+      where: { schoolId },
+      orderBy: [{ sortOrder: "asc" }, { periodNumber: "asc" }],
+    });
+    if (slots.length === 0) {
+      throw new ApiError(400, "NO_TIMESLOTS", "No timetable period slots found for this school.");
+    }
+
+    const ALLOWED_TYPES = new Set([
+      "Assembly", "ZeroPeriod", "Period", "Break", "Lunch",
+      "Activity", "Games", "Reserved", "Free", "Custom",
+    ]);
+
+    const toHHMM = (d: Date) => d.toISOString().slice(11, 16);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.bellTimeBlock.deleteMany({ where: { bellScheduleId: id } });
+      await tx.bellTimeBlock.createMany({
+        data: slots.map((slot, idx) => {
+          const startTime = toHHMM(slot.startTime);
+          const endTime = toHHMM(slot.endTime);
+          const lower = slot.label.toLowerCase();
+          let blockType: "Assembly" | "ZeroPeriod" | "Period" | "Break" | "Lunch" | "Activity" | "Games" | "Reserved" | "Free" | "Custom" = "Period";
+          if (ALLOWED_TYPES.has(slot.slotType)) {
+            blockType = slot.slotType as typeof blockType;
+          } else if (lower.includes("lunch")) {
+            blockType = "Lunch";
+          } else if (slot.isBreak || lower.includes("break")) {
+            blockType = "Break";
+          } else if (lower.includes("assembly")) {
+            blockType = "Assembly";
+          }
+          const isBreak = slot.isBreak || blockType === "Break" || blockType === "Lunch";
+          return {
+            bellScheduleId: id,
+            label: slot.label,
+            blockType,
+            periodNumber: isBreak || blockType === "Assembly" ? null : slot.periodNumber,
+            startTime,
+            endTime,
+            durationMinutes: Math.max(1, parseDuration(startTime, endTime)),
+            sortOrder: idx,
+            isBreak,
+            isSchedulable: !isBreak && blockType !== "Assembly",
+            isFixed: blockType === "Assembly" || isBreak,
+          };
+        }),
+      });
+    });
+
+    return prisma.bellSchedule.findUnique({
+      where: { id },
+      include: { timeBlocks: { orderBy: { sortOrder: "asc" } } },
+    });
+  },
 };

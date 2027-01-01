@@ -73,4 +73,6 @@ export const bellSchedulesApi = {
     apiClient.delete<{ deleted: boolean }>(`${BASE}/${id}/time-blocks/${blockId}`),
   reorderTimeBlocks: (id: string, blocks: { id: string; sortOrder: number }[]) =>
     apiClient.put<BellSchedule>(`${BASE}/${id}/time-blocks/reorder`, { blocks }),
+  syncFromTimeSlots: (id: string) =>
+    apiClient.post<BellSchedule>(`${BASE}/${id}/sync-from-timeslots`, {}),
 };

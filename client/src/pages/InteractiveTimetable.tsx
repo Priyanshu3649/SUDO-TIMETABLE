@@ -1,14 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Ban, Edit3, Lock, Save, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowLeftRight, Ban, Edit3, Lock, Minus, Plus, Save, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
 import { Combobox } from "@/components/ui/combobox";
+import { HelpTip } from "@/components/ui/help-tip";
+import { TimetableLegend } from "@/components/ui/timetable-legend";
 import { useToast } from "@/components/ui/toast";
 import { TypeaheadSelect } from "@/components/ui/typeahead-select";
+import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 import { apiRequest } from "@/lib/api";
 
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+const BASE_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+const HIDDEN_SLOTS_KEY = "sudo-timetable.hidden-grid-slots";
+const USER_PREFS_KEY = "sudo-timetable.user-prefs";
 
 interface ClassOpt { id: string; name: string; section: string }
 interface SubjectOpt { id: string; name: string; shortCode: string; color?: string | null; category?: string | null }
@@ -57,6 +62,11 @@ export function InteractiveTimetablePage() {
     queryKey: ["teachers-list"],
     queryFn: () => apiRequest<TeacherOpt[]>("/api/teachers"),
   });
+  const { data: subjects = [] } = useQuery({
+    queryKey: ["subjects-list"],
+    queryFn: () => apiRequest<SubjectOpt[]>("/api/subjects"),
+  });
+  const { state: devState } = useDeveloperMode();
   const { data: rooms = [] } = useQuery({
     queryKey: ["rooms-list"],
     queryFn: () => apiRequest<RoomOpt[]>("/api/rooms"),
@@ -68,6 +78,58 @@ export function InteractiveTimetablePage() {
 
   const [selectedClassId, setSelectedClassId] = useState<string>("");
   const activeClassId = selectedClassId || classes[0]?.id || "";
+  const userPrefs = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(USER_PREFS_KEY);
+      if (raw) {
+        return {
+          gridDensity: "comfortable" as "comfortable" | "compact",
+          showTeacherCodes: true,
+          showFreeLabel: false,
+          showSunday: false,
+          ...(JSON.parse(raw) as Record<string, unknown>),
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return {
+      gridDensity: "comfortable" as "comfortable" | "compact",
+      showTeacherCodes: true,
+      showFreeLabel: false,
+      showSunday: false,
+    };
+  }, []);
+
+  const days = useMemo(
+    () => (userPrefs.showSunday ? [...BASE_DAYS, "Sunday"] : [...BASE_DAYS]),
+    [userPrefs.showSunday],
+  );
+
+  const [hiddenSlotIds, setHiddenSlotIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(HIDDEN_SLOTS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HIDDEN_SLOTS_KEY, JSON.stringify(hiddenSlotIds));
+    } catch {
+      // ignore storage errors
+    }
+  }, [hiddenSlotIds]);
+
+  const hideSlot = (slotId: string) => {
+    setHiddenSlotIds((prev) => (prev.includes(slotId) ? prev : [...prev, slotId]));
+  };
+  const restoreSlot = (slotId: string) => {
+    setHiddenSlotIds((prev) => prev.filter((id) => id !== slotId));
+  };
+  const restoreAllSlots = () => setHiddenSlotIds([]);
 
   // Subject → assigned teacher map (from Teacher Assignment module)
   const { data: classAssignments = [] } = useQuery({
@@ -148,6 +210,15 @@ export function InteractiveTimetablePage() {
       return diff !== 0 ? diff : a.periodNumber - b.periodNumber;
     });
   }, [timeSlots]);
+
+  const visibleSlots = useMemo(
+    () => sortedSlots.filter((s) => !hiddenSlotIds.includes(s.id)),
+    [sortedSlots, hiddenSlotIds],
+  );
+  const hiddenSlots = useMemo(
+    () => sortedSlots.filter((s) => hiddenSlotIds.includes(s.id)),
+    [sortedSlots, hiddenSlotIds],
+  );
 
   const cellMap = useMemo(() => {
     const map = new Map<string, ScheduleEntry[]>();
@@ -362,21 +433,53 @@ export function InteractiveTimetablePage() {
           </button>
         </div>
       }
-      footerText={`Interactive Timetable (Mon–Sun) | ${schedules.length} sessions`}
+      footerText={`Interactive Timetable (Mon–Sat) | ${schedules.length} sessions | ${visibleSlots.length}/${sortedSlots.length} periods shown`}
     >
       <div className="border border-[#B8C4CC] bg-white">
         <div className="flex items-center justify-between bg-[#2454D7] px-3 py-1.5 text-xs font-semibold text-white">
           <span>
-            Weekly Timetable Grid — Monday to Sunday{" "}
+            Weekly Timetable Grid — Monday to Saturday{" "}
             {(() => {
               const c = classes.find((x) => x.id === activeClassId);
               return c ? `${c.name}${c.section ? `-${c.section}` : ""}` : "";
             })()}
           </span>
-          <span className="rounded bg-white/20 px-2 py-0.5 text-[10px]">
+          <span className="flex items-center gap-1.5 rounded bg-white/20 px-2 py-0.5 text-[10px]">
             Period 1 = Class Teacher Daily
+            <HelpTip
+              title="Interactive Grid Controls"
+              whatIsIt="Weekly timetable matrix with Days as rows and Periods as columns."
+              howToUse="Click any lecture box to edit, cancel, or swap it. Click '-' on a period header to hide unused columns like Assembly or Lunch."
+              whatItDoes="Updates live timetable schedules in MySQL and automatically checks for teacher and room conflicts."
+              light
+            />
           </span>
         </div>
+
+        {hiddenSlots.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#D9D9D9] bg-[#EAF4F6] px-3 py-1.5 text-[11px] text-[#26394B]">
+            <span className="font-semibold">Hidden columns:</span>
+            {hiddenSlots.map((slot) => (
+              <button
+                key={slot.id}
+                type="button"
+                onClick={() => restoreSlot(slot.id)}
+                className="inline-flex items-center gap-1 rounded border border-[#B8C4CC] bg-white px-2 py-0.5 text-[10px] font-medium text-[#2454D7] hover:bg-[#D9D9D9]/40"
+                title={`Restore ${slot.label}`}
+              >
+                <Plus size={10} />
+                {slot.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={restoreAllSlots}
+              className="ml-auto text-[10px] font-semibold text-[#2454D7] hover:underline"
+            >
+              Show all
+            </button>
+          </div>
+        )}
 
         {(() => {
           const activeBaskets = Array.from(
@@ -404,25 +507,35 @@ export function InteractiveTimetablePage() {
               <thead>
                 <tr className="bg-[#D9D9D9] text-[#111827]">
                   <th className="w-28 border border-[#B8C4CC] px-2 py-2 text-left font-semibold">
-                    Period / Time
+                    Day
                   </th>
-                  {DAYS.map((day) => (
-                    <th key={day} className="border border-[#B8C4CC] px-2 py-2 text-center font-semibold">
-                      {day}
+                  {visibleSlots.map((slot) => (
+                    <th key={slot.id} className="group relative border border-[#B8C4CC] px-2 py-2 text-center font-semibold">
+                      <div className="flex items-center justify-center gap-1 pr-4">
+                        <span>{slot.label}</span>
+                      </div>
+                      <div className="text-[10px] font-normal text-[#555F68] pr-4">
+                        {formatTime(slot.startTime)}–{formatTime(slot.endTime)}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => hideSlot(slot.id)}
+                        title={`Hide ${slot.label} column`}
+                        className="absolute top-1 right-1 rounded p-0.5 text-[#555F68] hover:bg-red-100 hover:text-red-600"
+                      >
+                        <Minus size={11} />
+                      </button>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {sortedSlots.map((slot) => (
-                  <tr key={slot.id}>
-                    <td className="border border-[#B8C4CC] bg-[#EAF4F6] px-2 py-2 font-medium">
-                      <div className="font-semibold text-[#26394B]">{slot.label}</div>
-                      <div className="text-[10px] text-[#555F68]">
-                        {formatTime(slot.startTime)}–{formatTime(slot.endTime)}
-                      </div>
+                {days.map((day) => (
+                  <tr key={day}>
+                    <td className="border border-[#B8C4CC] bg-[#EAF4F6] px-2 py-2 font-semibold text-[#26394B]">
+                      {day}
                     </td>
-                    {DAYS.map((day) => {
+                    {visibleSlots.map((slot) => {
                       const entries = cellMap.get(`${day}:${slot.id}`) ?? [];
                       const entry = entries[0];
                       const isFirst = slot.periodNumber === 1;
@@ -430,17 +543,17 @@ export function InteractiveTimetablePage() {
                       const isLab = isLabSubject(entry?.subject);
                       const tCode = teacherCode(entry?.teacher);
                       return (
-                        <td key={day} className="border border-[#B8C4CC] p-1 align-top">
+                        <td key={slot.id} className="border border-[#B8C4CC] p-1 align-top">
                           {entries.length > 1 ? (
                             <button
                               type="button"
                               onClick={() => openEditor(entry!)}
-                              className="group relative flex w-full flex-col rounded-sm border border-purple-300 bg-purple-50 p-1.5 text-left transition hover:border-[#2454D7] hover:shadow"
+                              className="group relative flex w-full flex-col rounded-sm border border-[#D1D5DB] bg-white p-1.5 text-left transition hover:border-[#2454D7] hover:shadow"
                               style={{ borderLeftWidth: 4, borderLeftColor: "#7E22CE" }}
                             >
                               <div className="flex items-center justify-between gap-1">
-                                <span className="font-bold text-purple-900">
-                                  {entries.map((e) => e.subject?.shortCode ?? e.subject?.name).join("/")}
+                                <span className="text-xs font-bold text-purple-700">
+                                  {entries.map((e) => e.subject?.name ?? e.subject?.shortCode).join(" / ")}
                                 </span>
                                 <span className="rounded bg-purple-700 px-1 text-[9px] font-bold text-white">
                                   EL
@@ -448,8 +561,8 @@ export function InteractiveTimetablePage() {
                               </div>
                               <div className="mt-0.5 space-y-0.5">
                                 {entries.map((e) => (
-                                  <div key={e.id} className="text-[10px] leading-tight text-[#374151]">
-                                    <span className="font-semibold">{e.subject?.shortCode}:</span>{" "}
+                                  <div key={e.id} className="text-[11px] leading-snug text-[#374151]">
+                                    <span className="font-semibold text-purple-700">{e.subject?.name}:</span>{" "}
                                     {e.teacher?.fullName ?? "Teacher"}{" "}
                                     <span className="text-[#6B7280]">({e.room?.roomNumber ?? "No Room"})</span>
                                   </div>
@@ -460,26 +573,28 @@ export function InteractiveTimetablePage() {
                             <button
                               type="button"
                               onClick={() => openEditor(entry)}
-                              className={`group relative flex w-full flex-col rounded-sm border border-[#B8C4CC] p-1.5 text-left transition hover:border-[#2454D7] hover:shadow ${
-                                isCancelled ? "opacity-60 grayscale" : ""
+                              className={`group relative flex w-full flex-col rounded-sm border border-[#D1D5DB] bg-white p-1.5 text-left transition hover:border-[#2454D7] hover:shadow ${
+                                isCancelled ? "opacity-60" : ""
                               }`}
                               style={{
-                                backgroundColor: isCancelled
-                                  ? "#FEE2E2"
-                                  : isLab
-                                    ? "#FFF7ED"
-                                    : `${entry.subject?.color ?? "#2563EB"}18`,
                                 borderLeftWidth: 4,
                                 borderLeftColor: isCancelled
                                   ? "#DC2626"
                                   : isLab
                                     ? "#EA580C"
-                                    : entry.subject?.color ?? "#2563EB",
+                                    : devState.customSubjectColors[entry.subjectId] ?? entry.subject?.color ?? "#2563EB",
                               }}
                             >
                               <div className="flex items-center justify-between gap-1">
                                 <span
-                                  className={`font-semibold text-[#111827] ${isCancelled ? "line-through" : ""}`}
+                                  className={`text-xs font-semibold ${isCancelled ? "line-through" : ""}`}
+                                  style={{
+                                    color: isCancelled
+                                      ? "#DC2626"
+                                      : isLab
+                                        ? "#EA580C"
+                                        : devState.customSubjectColors[entry.subjectId] ?? entry.subject?.color ?? "#2563EB",
+                                  }}
                                 >
                                   {entry.subject?.name ?? "Subject"}
                                 </span>
@@ -504,7 +619,7 @@ export function InteractiveTimetablePage() {
                               </div>
                               <span className="text-[11px] text-[#374151]">
                                 {entry.teacher?.fullName ?? "Teacher"}
-                                {tCode && (
+                                {userPrefs.showTeacherCodes && tCode && (
                                   <span className="ml-1 rounded bg-[#26394B]/10 px-1 font-mono text-[9px] font-semibold text-[#26394B]">
                                     {tCode}
                                   </span>
@@ -519,8 +634,12 @@ export function InteractiveTimetablePage() {
                               />
                             </button>
                           ) : (
-                            <div className="flex h-14 items-center justify-center rounded-sm border border-dashed border-[#D1D5DB] text-[10px] text-gray-400">
-                              Free
+                            <div
+                              className={`flex items-center justify-center rounded-sm border border-dashed border-[#E5E7EB] bg-[#FAFAFA] text-[10px] text-gray-400 ${
+                                userPrefs.gridDensity === "compact" ? "h-10" : "h-14"
+                              }`}
+                            >
+                              {userPrefs.showFreeLabel ? "Free" : ""}
                             </div>
                           )}
                         </td>
@@ -532,6 +651,10 @@ export function InteractiveTimetablePage() {
             </table>
           </div>
         )}
+      </div>
+
+      <div className="mt-2">
+        <TimetableLegend subjects={subjects} teachers={teachers} defaultOpen={true} />
       </div>
 
       {/* Auto-generate options dialog */}

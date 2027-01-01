@@ -91,3 +91,14 @@ export const useReorderTimeBlocks = (bellScheduleId: string) => {
     },
   });
 };
+
+export const useSyncFromTimeSlots = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => bellSchedulesApi.syncFromTimeSlots(id),
+    onSuccess: (_data, id) => {
+      qc.invalidateQueries({ queryKey: KEYS.all });
+      qc.invalidateQueries({ queryKey: KEYS.one(id) });
+    },
+  });
+};

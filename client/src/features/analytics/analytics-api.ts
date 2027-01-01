@@ -26,8 +26,29 @@ export interface TeacherWorkload {
   substitutionsTaken: number;
 }
 
+export interface RoomUtilization {
+  id: string;
+  roomNumber: string;
+  roomType: string;
+  capacity: number;
+  scheduledPeriods: number;
+  utilizationPct: number;
+}
+
+export interface SubstitutionFairness {
+  id: string;
+  fullName: string;
+  department: string;
+  numericCode: string | null;
+  alphaCode: string | null;
+  thisWeek: number;
+  thisMonth: number;
+  total: number;
+}
+
 export const analyticsApi = {
   dashboard: () => apiClient.get<DashboardStats>("/api/analytics/dashboard"),
   teacherWorkload: () => apiClient.get<TeacherWorkload[]>("/api/analytics/teacher-workload"),
-  roomUtilization: () => apiClient.get<unknown[]>("/api/analytics/room-utilization"),
+  roomUtilization: () => apiClient.get<RoomUtilization[]>("/api/analytics/room-utilization"),
+  substitutionFairness: () => apiClient.get<SubstitutionFairness[]>("/api/analytics/substitution-fairness"),
 };

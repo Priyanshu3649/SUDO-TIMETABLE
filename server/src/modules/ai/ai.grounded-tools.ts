@@ -1,4 +1,4 @@
-import { DayOfWeek } from "@prisma/client";
+import type { DayOfWeek } from "@prisma/client";
 import { z } from "zod";
 
 import { getPrisma } from "../../config/prisma.js";
@@ -543,6 +543,254 @@ export const GROUNDED_TOOLS: GroundedTool[] = [
         orderBy: { createdAt: "desc" },
       });
       return { count: requests.length, requests };
+    },
+  },
+  {
+    allowedTiers: ["platform", "school_admin", "personal"],
+    definition: {
+      name: "markTeacherAbsent",
+      description:
+        "Mark a teacher absent on a given date (defaults to today) and generate pending substitution slots for their scheduled classes. Admins can mark any teacher in the school; teachers can only mark themselves absent.",
+      parameters: {
+        type: "object",
+        properties: {
+          teacherName: { type: "string", description: "Teacher full name or employee code (admins only; teachers leave blank to mark themselves)." },
+          date: { type: "string", description: "Date in YYYY-MM-DD format (defaults to today)." },
+          absenceType: { type: "string", description: "FullDay, HalfDay, or SelectedPeriods (default FullDay)." },
+          reason: { type: "string", description: "Reason for absence." },
+        },
+      },
+    },
+    execute: async (args, ctx) => {
+      const parsed = z
+        .object({
+          teacherName: z.string().trim().optional(),
+          date: z.string().trim().optional(),
+          absenceType: z.enum(["FullDay", "HalfDay", "SelectedPeriods"]).default("FullDay"),
+          reason: z.string().trim().max(500).optional(),
+        })
+        .parse(args);
+
+      const prisma = await getPrisma();
+      const targetDate = parsed.date ? new Date(`${parsed.date}T00:00:00.000Z`) : new Date();
+      targetDate.setUTCHours(0, 0, 0, 0);
+      if (Number.isNaN(targetDate.getTime())) {
+        throw new ApiError(400, "INVALID_DATE", "Provide date in YYYY-MM-DD format.");
+      }
+
+      let teacher: { id: string; schoolId: string | null; fullName: string } | null = null;
+      if (PERSONAL_ROLES.has(ctx.role)) {
+        teacher = await prisma.teacher.findFirst({
+          where: { userId: ctx.userId },
+          select: { id: true, schoolId: true, fullName: true },
+        });
+        if (!teacher) {
+          throw new ApiError(404, "TEACHER_NOT_FOUND", "No teacher profile linked to your account.");
+        }
+        if (
+          parsed.teacherName &&
+          !teacher.fullName.toLowerCase().includes(parsed.teacherName.toLowerCase())
+        ) {
+          throw new ApiError(403, "AI_FORBIDDEN", "You only have permission to mark yourself absent.");
+        }
+      } else {
+        const schoolId = assertAdminOrOwner(ctx);
+        if (!parsed.teacherName) {
+          throw new ApiError(400, "TEACHER_REQUIRED", "Specify teacherName or employeeCode to mark absent.");
+        }
+        teacher = await prisma.teacher.findFirst({
+          where: {
+            schoolId,
+            OR: [
+              { fullName: { contains: parsed.teacherName } },
+              { employeeCode: parsed.teacherName },
+              { alphaCode: parsed.teacherName.toUpperCase() },
+            ],
+          },
+          select: { id: true, schoolId: true, fullName: true },
+        });
+        if (!teacher) {
+          throw new ApiError(404, "TEACHER_NOT_FOUND", `No teacher found matching "${parsed.teacherName}".`);
+        }
+      }
+
+      if (!teacher.schoolId) {
+        throw new ApiError(400, "SCHOOL_REQUIRED", "Teacher is not linked to a school workspace.");
+      }
+      const teacherSchoolId = teacher.schoolId;
+
+      const dayNames: DayOfWeek[] = [
+        "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
+      ];
+      const dayOfWeek = dayNames[targetDate.getUTCDay()] ?? "Monday";
+
+      const existing = await prisma.teacherAbsence.findFirst({
+        where: { teacherId: teacher.id, absenceDate: targetDate, isCancelled: false },
+      });
+      if (existing) {
+        return {
+          alreadyMarked: true,
+          absenceId: existing.id,
+          teacherName: teacher.fullName,
+          date: targetDate.toISOString().slice(0, 10),
+        };
+      }
+
+      const affectedSchedules = await prisma.schedule.findMany({
+        where: {
+          schoolId: teacherSchoolId,
+          teacherId: teacher.id,
+          dayOfWeek,
+          status: "Published",
+        },
+        select: { id: true, classId: true, subjectId: true, roomId: true, timeSlotId: true },
+      });
+
+      const absence = await prisma.$transaction(async (tx) => {
+        const created = await tx.teacherAbsence.create({
+          data: {
+            schoolId: teacherSchoolId,
+            teacherId: teacher.id,
+            absenceDate: targetDate,
+            absenceType: parsed.absenceType,
+            reason: parsed.reason ?? "Marked via AI Assistant",
+            markedById: ctx.userId,
+          },
+        });
+
+        if (affectedSchedules.length > 0) {
+          await tx.substitution.createMany({
+            data: affectedSchedules.map((s) => ({
+              schoolId: teacherSchoolId,
+              absenceId: created.id,
+              originalScheduleId: s.id,
+              originalTeacherId: teacher.id,
+              classId: s.classId,
+              subjectId: s.subjectId,
+              roomId: s.roomId,
+              timeSlotId: s.timeSlotId,
+              dayOfWeek,
+              substitutionDate: targetDate,
+              status: "Pending",
+            })),
+          });
+        }
+
+        await tx.auditLog.create({
+          data: {
+            schoolId: teacherSchoolId,
+            actorId: ctx.userId,
+            entity: "TeacherAbsence",
+            entityId: created.id,
+            action: "Create",
+            newData: {
+              teacherName: teacher.fullName,
+              date: targetDate.toISOString().slice(0, 10),
+              substitutionsCreated: affectedSchedules.length,
+              via: "AI_Assistant",
+            },
+          },
+        });
+
+        return created;
+      });
+
+      return {
+        success: true,
+        absenceId: absence.id,
+        teacherName: teacher.fullName,
+        date: targetDate.toISOString().slice(0, 10),
+        dayOfWeek,
+        pendingSubstitutionsCreated: affectedSchedules.length,
+      };
+    },
+  },
+  {
+    allowedTiers: ["platform", "school_admin"],
+    definition: {
+      name: "assignSubstitution",
+      description: "Assign a free substitute teacher to a pending substitution slot (School Admin / Super Admin only).",
+      parameters: {
+        type: "object",
+        properties: {
+          substitutionId: { type: "string", description: "UUID of the pending substitution record." },
+          substituteTeacherName: { type: "string", description: "Name or employee code of the substitute teacher." },
+        },
+        required: ["substitutionId", "substituteTeacherName"],
+      },
+    },
+    execute: async (args, ctx) => {
+      const schoolId = assertAdminOrOwner(ctx);
+      const parsed = z
+        .object({
+          substitutionId: z.string().uuid(),
+          substituteTeacherName: z.string().trim().min(1),
+        })
+        .parse(args);
+
+      const prisma = await getPrisma();
+      const sub = await prisma.substitution.findFirst({
+        where: { id: parsed.substitutionId, schoolId },
+      });
+      if (!sub) {
+        throw new ApiError(404, "SUBSTITUTION_NOT_FOUND", "Pending substitution not found in this school.");
+      }
+
+      const subTeacher = await prisma.teacher.findFirst({
+        where: {
+          schoolId,
+          OR: [
+            { fullName: { contains: parsed.substituteTeacherName } },
+            { employeeCode: parsed.substituteTeacherName },
+          ],
+        },
+        select: { id: true, fullName: true },
+      });
+      if (!subTeacher) {
+        throw new ApiError(404, "TEACHER_NOT_FOUND", `Substitute teacher "${parsed.substituteTeacherName}" not found.`);
+      }
+
+      const busy = await prisma.schedule.findFirst({
+        where: {
+          schoolId,
+          teacherId: subTeacher.id,
+          dayOfWeek: sub.dayOfWeek,
+          timeSlotId: sub.timeSlotId,
+          status: "Published",
+        },
+      });
+      if (busy) {
+        throw new ApiError(409, "TEACHER_BUSY", `${subTeacher.fullName} already has a scheduled lecture in that period.`);
+      }
+
+      const updated = await prisma.substitution.update({
+        where: { id: sub.id },
+        data: {
+          substituteTeacherId: subTeacher.id,
+          status: "Assigned",
+          assignmentMethod: "AI_Assistant",
+          assignedById: ctx.userId,
+          assignedAt: new Date(),
+        },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          schoolId,
+          actorId: ctx.userId,
+          entity: "Substitution",
+          entityId: updated.id,
+          action: "Update",
+          newData: { substituteTeacherId: subTeacher.id, substituteTeacherName: subTeacher.fullName, via: "AI_Assistant" },
+        },
+      });
+
+      return {
+        success: true,
+        substitutionId: updated.id,
+        substituteTeacherName: subTeacher.fullName,
+        status: updated.status,
+      };
     },
   },
 ];

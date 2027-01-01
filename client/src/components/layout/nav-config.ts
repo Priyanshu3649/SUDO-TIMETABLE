@@ -118,14 +118,14 @@ export const TOP_MENUS: TopMenu[] = [
     id: "timetable",
     label: "Timetable",
     icon: CalendarDays,
-    href: "/schedule",
+    href: "/timetable-grid",
     dropdownGroups: [
       {
         id: "tt-gen",
         label: "Generation & Editing",
         items: [
-          { id: "tt-editor",   label: "Timetable Editor",    href: "/schedule",             icon: CalendarDays },
           { id: "tt-grid",     label: "Interactive Grid",    href: "/timetable-grid",       icon: CalendarDays },
+          { id: "tt-editor",   label: "Timetable Editor",    href: "/schedule",             icon: CalendarDays },
           { id: "tt-bells",    label: "Bell Schedules",      href: "/bell-schedules",       icon: Clock3,     roles: ADMIN },
           { id: "tt-versions", label: "Timetable Versions",  href: "/timetable-versions",   icon: ClipboardCheck, roles: ADMIN },
         ],
@@ -145,8 +145,8 @@ export const TOP_MENUS: TopMenu[] = [
         id: "tt-gen-sg",
         label: "Generation & Editing",
         items: [
-          { id: "tts-editor",   label: "Timetable Editor",   href: "/schedule",           icon: CalendarDays },
           { id: "tts-grid",     label: "Interactive Grid",   href: "/timetable-grid",     icon: CalendarDays },
+          { id: "tts-editor",   label: "Timetable Editor",   href: "/schedule",           icon: CalendarDays },
           { id: "tts-bells",    label: "Bell Schedules",     href: "/bell-schedules",     icon: Clock3,     roles: ADMIN },
           { id: "tts-versions", label: "Versions",           href: "/timetable-versions", icon: ClipboardCheck, roles: ADMIN },
         ],

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Mail, Pencil, Shield, UserCircle } from "lucide-react";
+import { KeyRound, Mail, Pencil, Shield, SlidersHorizontal, UserCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { apiRequest } from "@/lib/api";
@@ -96,6 +96,8 @@ export const ProfilePage = () => {
           }}
         />
       ) : null}
+
+      <WorkspacePreferencesCard />
 
       <ChangePasswordCard />
 
@@ -203,6 +205,130 @@ function EditProfileCard({ user, onSaved }: { user: AuthUser; onSaved: () => voi
             </Button>
           </div>
         </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+function WorkspacePreferencesCard() {
+  const { showToast } = useToast();
+  const PREFS_KEY = "sudo-timetable.user-prefs";
+  const [prefs, setPrefs] = useState<{
+    defaultTimetableView: string;
+    gridDensity: "comfortable" | "compact";
+    showTeacherCodes: boolean;
+    showFreeLabel: boolean;
+    showSunday: boolean;
+  }>(() => {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw) return { defaultTimetableView: "/timetable-grid", gridDensity: "comfortable", showTeacherCodes: true, showFreeLabel: false, showSunday: false, ...JSON.parse(raw) };
+    } catch {
+      // ignore
+    }
+    return {
+      defaultTimetableView: "/timetable-grid",
+      gridDensity: "comfortable",
+      showTeacherCodes: true,
+      showFreeLabel: false,
+      showSunday: false,
+    };
+  });
+
+  const savePrefs = (next: typeof prefs) => {
+    setPrefs(next);
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      showToast({ title: "Workspace preferences saved", variant: "success" });
+    } catch {
+      // ignore
+    }
+  };
+
+  const resetHiddenColumns = () => {
+    try {
+      localStorage.removeItem("sudo-timetable.hidden-grid-slots");
+      showToast({ title: "Hidden grid columns restored", variant: "success" });
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal size={18} className="text-muted-foreground" />
+          <CardTitle className="text-base">Workspace &amp; Timetable Customization</CardTitle>
+        </div>
+        <CardDescription>
+          Customize your timetable grid layout, cell display, and default views.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex items-center gap-3">
+            <label className="w-40 shrink-0 text-xs font-medium text-muted-foreground" htmlFor="pref-default-tt">
+              Default Timetable View
+            </label>
+            <select
+              id="pref-default-tt"
+              value={prefs.defaultTimetableView}
+              onChange={(e) => savePrefs({ ...prefs, defaultTimetableView: e.target.value })}
+              className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-xs"
+            >
+              <option value="/timetable-grid">Interactive Grid</option>
+              <option value="/schedule">Timetable Editor</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="w-40 shrink-0 text-xs font-medium text-muted-foreground" htmlFor="pref-density">
+              Grid Row Density
+            </label>
+            <select
+              id="pref-density"
+              value={prefs.gridDensity}
+              onChange={(e) => savePrefs({ ...prefs, gridDensity: e.target.value as "comfortable" | "compact" })}
+              className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-xs"
+            >
+              <option value="comfortable">Comfortable</option>
+              <option value="compact">Compact</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3 pt-1">
+          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              checked={prefs.showTeacherCodes}
+              onChange={(e) => savePrefs({ ...prefs, showTeacherCodes: e.target.checked })}
+            />
+            Show teacher codes in grid cells
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              checked={prefs.showFreeLabel}
+              onChange={(e) => savePrefs({ ...prefs, showFreeLabel: e.target.checked })}
+            />
+            Show "Free" text in empty slots
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              checked={prefs.showSunday}
+              onChange={(e) => savePrefs({ ...prefs, showSunday: e.target.checked })}
+            />
+            Include Sunday row in grid
+          </label>
+        </div>
+
+        <div className="pt-2">
+          <Button type="button" variant="secondary" size="sm" onClick={resetHiddenColumns}>
+            Restore All Hidden Grid Columns
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

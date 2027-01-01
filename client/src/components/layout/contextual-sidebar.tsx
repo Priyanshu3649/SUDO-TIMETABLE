@@ -1,6 +1,8 @@
+import { GripVertical } from "lucide-react";
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router";
 
+import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 import { cn } from "@/lib/utils";
 import {
   TOP_MENUS,
@@ -58,14 +60,33 @@ export function ContextualSidebar({ role }: { role: AuthRole | null | undefined 
   const location = useLocation();
   const activeMenuId = getActiveMenuId(location.pathname);
   const activeMenu = TOP_MENUS.find((m) => m.id === activeMenuId);
+  const { isDeveloperView, state, setSidebarWidth } = useDeveloperMode();
 
   if (!activeMenu) return null;
 
   const sidebarGroups = filterSidebarGroups(activeMenu.sidebarGroups, role);
   if (sidebarGroups.length === 0) return null;
 
+  const startResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = state.sidebarWidth;
+    const onMove = (moveEvt: MouseEvent) => {
+      setSidebarWidth(startWidth + (moveEvt.clientX - startX));
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
   return (
-    <aside className="hidden lg:flex w-48 shrink-0 flex-col border-r border-[#B8C4CC] bg-[#C9DFEF]">
+    <aside
+      style={{ width: state.sidebarWidth }}
+      className="relative hidden lg:flex shrink-0 flex-col border-r border-[#B8C4CC] bg-[#C9DFEF]"
+    >
       {/* Category header */}
       <div className="bg-[#2454D7] px-2 py-1.5 flex items-center gap-1.5">
         <activeMenu.icon size={13} className="text-white shrink-0" />
@@ -80,6 +101,18 @@ export function ContextualSidebar({ role }: { role: AuthRole | null | undefined 
           <SidebarGroupSection key={group.id} group={group} role={role} />
         ))}
       </nav>
+
+      {isDeveloperView && (
+        <div
+          onMouseDown={startResize}
+          title="Drag horizontally to resize left section"
+          className="absolute top-0 right-0 bottom-0 flex w-2.5 cursor-grab active:cursor-grabbing items-end justify-center bg-amber-400/20 hover:bg-amber-400/50 transition-colors pb-3"
+        >
+          <span className="flex h-6 w-2.5 items-center justify-center rounded-l bg-amber-500 text-[#111827] shadow">
+            <GripVertical size={10} />
+          </span>
+        </div>
+      )}
     </aside>
   );
 }

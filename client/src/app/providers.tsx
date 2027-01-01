@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { ToastProvider } from "@/components/ui/toast";
 import { AuthProvider } from "@/features/auth/auth-context";
+import { DeveloperModeProvider } from "@/features/preferences/developer-mode-context";
 import { RealtimeProvider } from "@/features/realtime/realtime-provider";
 import { SchoolProvider } from "@/features/schools/school-context";
 import { queryClient } from "@/lib/query-client";
@@ -15,7 +16,9 @@ export const AppProviders = ({ children }: { children: ReactNode }) => (
       <ToastProvider>
         <AuthProvider>
           <SchoolProvider>
-            <RealtimeProvider>{children}</RealtimeProvider>
+            <DeveloperModeProvider>
+              <RealtimeProvider>{children}</RealtimeProvider>
+            </DeveloperModeProvider>
           </SchoolProvider>
         </AuthProvider>
       </ToastProvider>

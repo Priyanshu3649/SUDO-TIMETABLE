@@ -2,7 +2,6 @@ import { useState } from "react";
 
 import { DataGrid } from "@/components/data-grid/DataGrid";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useScheduleResources } from "@/features/schedules/schedule-hooks";
 import { useResourceMutations } from "@/features/schedules/schedule-hooks";
 import { downloadTextFile } from "@/features/schedules/schedule-import-export";
@@ -87,100 +86,137 @@ export const ClassesPage = () => {
   const teacherName = (id?: string | null) =>
     teachers.find((t) => t.id === id)?.fullName ?? "—";
 
+  const fieldClass =
+    "h-8 min-w-0 flex-1 border border-[#B8C4CC] bg-white px-2 text-xs focus:outline-none focus:border-[#2454D7] disabled:bg-[#E5E7EB]";
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <div className="bg-[#2454D7] px-3 py-1.5">
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-white">
+          Class &amp; Section Management
+        </h2>
+      </div>
       <form
-        className="grid gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="border border-[#B8C4CC] bg-[#F8F7C9] p-3 space-y-3"
         onSubmit={handleSubmit}
       >
-        <label className="space-y-2 text-sm font-medium">
-          Class/Grade
-          <Input onChange={(event) => set("name", event.target.value)} placeholder="7" value={form.name} />
-        </label>
-        <label className="space-y-2 text-sm font-medium">
-          Section
-          <Input onChange={(event) => set("section", event.target.value)} placeholder="A (optional)" value={form.section} />
-        </label>
-        <label className="space-y-2 text-sm font-medium">
-          Academic year
-          <Input onChange={(event) => set("academicYear", event.target.value)} placeholder="2026-2027" value={form.academicYear} />
-        </label>
-        <label className="space-y-2 text-sm font-medium">
-          Stream
-          <Input onChange={(event) => set("stream", event.target.value)} placeholder="Science (optional)" value={form.stream ?? ""} />
-        </label>
-        <label className="space-y-2 text-sm font-medium">
-          Sub-stream
-          <Input onChange={(event) => set("subStream", event.target.value)} placeholder="PCM (optional)" value={form.subStream ?? ""} />
-        </label>
-        <label className="space-y-2 text-sm font-medium">
-          Class teacher
-          <select
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            onChange={(event) => set("classTeacherId", event.target.value || null)}
-            value={form.classTeacherId ?? ""}
-          >
-            <option value="">None</option>
-            {teachers.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.fullName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-2 text-sm font-medium">
-          Games day
-          <select
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            onChange={(event) =>
-              set("gamesDayOfWeek", (event.target.value || null) as DayOfWeek | null)
-            }
-            value={form.gamesDayOfWeek ?? ""}
-          >
-            <option value="">None</option>
-            {DAYS.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-2 text-sm font-medium">
-          Games period #
-          <Input
-            disabled={!form.gamesDayOfWeek}
-            min={1}
-            onChange={(event) =>
-              set("gamesPeriodNumber", event.target.value ? Number(event.target.value) : null)
-            }
-            placeholder="e.g. 6"
-            type="number"
-            value={form.gamesPeriodNumber ?? ""}
-          />
-        </label>
-        <label className="space-y-2 text-sm font-medium">
-          Games periods
-          <select
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            disabled={!form.gamesDayOfWeek}
-            onChange={(event) => set("gamesPeriodCount", Number(event.target.value))}
-            value={form.gamesPeriodCount ?? 1}
-          >
-            <option value={1}>1 (single)</option>
-            <option value={2}>2 (double block)</option>
-          </select>
-        </label>
-        <div className="flex items-end gap-2">
-          <Button
+        <p className="text-xs font-semibold text-[#2454D7] uppercase">
+          {editingId ? "Edit Class / Section" : "Add Class / Section"}
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2">
+          <div className="flex items-center gap-2">
+            <label className="w-32 shrink-0 text-right text-xs font-medium text-[#555F68]">
+              Class / Grade *
+            </label>
+            <input className={fieldClass} onChange={(event) => set("name", event.target.value)} placeholder="7" value={form.name} />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-32 shrink-0 text-right text-xs font-medium text-[#555F68]">
+              Section
+            </label>
+            <input className={fieldClass} onChange={(event) => set("section", event.target.value)} placeholder="A (optional)" value={form.section} />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-32 shrink-0 text-right text-xs font-medium text-[#555F68]">
+              Academic Year *
+            </label>
+            <input className={fieldClass} onChange={(event) => set("academicYear", event.target.value)} placeholder="2026-2027" value={form.academicYear} />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-32 shrink-0 text-right text-xs font-medium text-[#555F68]">
+              Stream
+            </label>
+            <input className={fieldClass} onChange={(event) => set("stream", event.target.value)} placeholder="Science (optional)" value={form.stream ?? ""} />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-32 shrink-0 text-right text-xs font-medium text-[#555F68]">
+              Sub-stream
+            </label>
+            <input className={fieldClass} onChange={(event) => set("subStream", event.target.value)} placeholder="PCM (optional)" value={form.subStream ?? ""} />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-32 shrink-0 text-right text-xs font-medium text-[#555F68]">
+              Class Teacher
+            </label>
+            <select
+              className={fieldClass}
+              onChange={(event) => set("classTeacherId", event.target.value || null)}
+              value={form.classTeacherId ?? ""}
+            >
+              <option value="">None</option>
+              {teachers.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.fullName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-32 shrink-0 text-right text-xs font-medium text-[#555F68]">
+              Games Day
+            </label>
+            <select
+              className={fieldClass}
+              onChange={(event) =>
+                set("gamesDayOfWeek", (event.target.value || null) as DayOfWeek | null)
+              }
+              value={form.gamesDayOfWeek ?? ""}
+            >
+              <option value="">None</option>
+              {DAYS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-32 shrink-0 text-right text-xs font-medium text-[#555F68]">
+              Games Period #
+            </label>
+            <input
+              className={fieldClass}
+              disabled={!form.gamesDayOfWeek}
+              min={1}
+              onChange={(event) =>
+                set("gamesPeriodNumber", event.target.value ? Number(event.target.value) : null)
+              }
+              placeholder="e.g. 6"
+              type="number"
+              value={form.gamesPeriodNumber ?? ""}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="w-32 shrink-0 text-right text-xs font-medium text-[#555F68]">
+              Games Periods
+            </label>
+            <select
+              className={fieldClass}
+              disabled={!form.gamesDayOfWeek}
+              onChange={(event) => set("gamesPeriodCount", Number(event.target.value))}
+              value={form.gamesPeriodCount ?? 1}
+            >
+              <option value={1}>1 (single)</option>
+              <option value={2}>2 (double block)</option>
+            </select>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button
+            className="bg-[#2454D7] text-white px-3 py-1 text-xs font-medium hover:bg-[#1a3fa0] disabled:opacity-50"
             disabled={!form.name || !form.academicYear || mutations.createClass.isPending || mutations.updateClass.isPending}
             type="submit"
           >
-            {editingId ? "Save" : "Add"}
-          </Button>
+            {editingId ? "Save" : "Add Class"}
+          </button>
           {editingId && (
-            <Button onClick={resetForm} type="button" variant="secondary">
+            <button
+              className="border border-[#B8C4CC] bg-white px-3 py-1 text-xs hover:bg-[#D9D9D9]"
+              onClick={resetForm}
+              type="button"
+            >
               Cancel
-            </Button>
+            </button>
           )}
         </div>
       </form>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { Combobox } from "@/components/ui/combobox";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TimetableLegend } from "@/components/ui/timetable-legend";
 import { useToast } from "@/components/ui/toast";
 import { TypeaheadSelect } from "@/components/ui/typeahead-select";
 import { useAuth } from "@/features/auth/auth-context";
@@ -67,24 +68,25 @@ function TimetableCell({
   }
 
   if (list.length > 1) {
-    const codes = list.map((e) => e.subject.shortCode).join("/");
+    const names = list.map((e) => e.subject.name).join(" / ");
     const details = list
-      .map((e) => `${e.subject.shortCode}: ${e.teacher.fullName} (${e.room?.roomNumber ?? "—"})`)
+      .map((e) => `${e.subject.name}: ${e.teacher.fullName} (${e.room?.roomNumber ?? "—"})`)
       .join(" | ");
     return (
       <button
-        className="group relative min-h-16 w-full border border-purple-300 bg-purple-50 hover:border-[#2454D7] overflow-hidden transition-all cursor-pointer text-left"
+        className="group relative min-h-[4.5rem] w-full border border-[#D1D5DB] bg-white hover:border-[#2454D7] overflow-hidden transition-all cursor-pointer text-left"
         onClick={onClick}
         type="button"
         title={details}
       >
         <div className="absolute left-0 top-0 h-full w-1 bg-purple-700" />
-        <div className="pl-2 pr-1 py-1 flex flex-col gap-0.5">
-          <p className="text-[11px] font-bold leading-tight text-purple-900 truncate">{codes}</p>
+        <div className="pl-2.5 pr-1.5 py-1.5 flex flex-col gap-0.5">
+          <p className="text-xs font-bold leading-snug text-purple-700 truncate">{names}</p>
           {list.map((e) => (
-            <p key={e.id} className="text-[9px] leading-tight text-[#374151] truncate">
-              <span className="font-semibold">{e.subject.shortCode}:</span> {e.teacher.fullName.split(" ")[0]}{" "}
-              <span className="text-[#555F68]">({e.room?.roomNumber ?? "—"})</span>
+            <p key={e.id} className="text-[11px] leading-snug text-[#374151] truncate">
+              <span className="font-semibold text-purple-700">{e.subject.name}:</span>{" "}
+              {e.teacher.fullName}{" "}
+              <span className="text-[#6B7280]">({e.room?.roomNumber ?? "—"})</span>
             </p>
           ))}
         </div>
@@ -97,8 +99,7 @@ function TimetableCell({
 
   return (
     <button
-      className="group relative h-16 w-full border border-transparent hover:border-[#2454D7] overflow-hidden transition-all cursor-pointer text-left"
-      style={{ backgroundColor: color + "18" }}
+      className="group relative min-h-[4.5rem] w-full border border-[#D1D5DB] bg-white hover:border-[#2454D7] overflow-hidden transition-all cursor-pointer text-left"
       onClick={onClick}
       type="button"
       title={`${entry.subject.name} · ${entry.teacher.fullName} · ${entry.room?.roomNumber ?? "No room"}`}
@@ -106,20 +107,20 @@ function TimetableCell({
       {/* Colour indicator */}
       <div className="absolute left-0 top-0 h-full w-1" style={{ backgroundColor: color }} />
 
-      <div className="pl-2 pr-1 py-1 h-full flex flex-col justify-between">
+      <div className="pl-2.5 pr-1.5 py-1.5 h-full flex flex-col justify-between gap-0.5">
         <div>
           <p
-            className="text-[11px] font-semibold leading-tight truncate"
+            className="text-xs font-semibold leading-snug truncate"
             style={{ color }}
           >
-            {entry.subject.shortCode}
+            {entry.subject.name}
           </p>
-          <p className="text-[10px] text-[#374151] truncate leading-tight">
-            {entry.teacher.fullName.split(" ")[0]}
+          <p className="text-[11px] text-[#374151] truncate leading-snug">
+            {entry.teacher.fullName}
           </p>
         </div>
         {entry.room && (
-          <p className="text-[9px] text-[#555F68] truncate">{entry.room.roomNumber}</p>
+          <p className="text-[10px] text-[#6B7280] truncate">{entry.room.roomNumber}</p>
         )}
       </div>
 
@@ -934,27 +935,8 @@ export const SchedulePage = () => {
         </div>
       )}
 
-      {/* Legend */}
-      <div className="flex flex-wrap gap-3 border border-[#B8C4CC] bg-white px-3 py-2">
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-[#555F68]">Subjects:</span>
-        {subjects.slice(0, 8).map((s) => (
-          <span
-            key={s.id}
-            className="flex items-center gap-1 text-[10px] text-[#374151]"
-          >
-            <span
-              className="inline-block h-2.5 w-2.5 rounded-sm"
-              style={{ backgroundColor: subjectColor(s.shortCode, s.color) }}
-            />
-            {s.shortCode}
-          </span>
-        ))}
-        {canEdit && (
-          <span className="ml-auto text-[10px] text-[#555F68]">
-            Click any cell to edit · Click empty cell to add
-          </span>
-        )}
-      </div>
+      {/* Timetable Legend */}
+      <TimetableLegend subjects={subjects} teachers={teachers} defaultOpen={true} />
 
       {/* Session panel modal */}
       {panelData && (

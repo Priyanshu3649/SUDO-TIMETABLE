@@ -1,5 +1,6 @@
 import { Outlet } from "react-router";
 
+import { DeveloperCustomizerModal } from "@/components/ui/developer-customizer-modal";
 import { useSchool } from "@/features/schools/school-context";
 import { useAuth } from "@/features/auth/auth-context";
 import type { AuthRole } from "@/features/auth/auth-types";
@@ -43,6 +44,8 @@ export const AppShell = ({ role }: { role?: AuthRole | null }) => {
       </div>
 
       <KeyboardNavigator role={effectiveRole} />
+
+      <DeveloperCustomizerModal />
 
       {/* Mobile bottom nav */}
       <BottomNavigation role={effectiveRole} />
