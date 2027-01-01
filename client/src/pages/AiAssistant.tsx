@@ -92,7 +92,7 @@ export function AiAssistantPage() {
     setSpeaking(false);
   }, []);
 
-  const startListening = useCallback(() => {
+  const startListening = useCallback(async () => {
     const win = window as unknown as {
       SpeechRecognition?: new () => SpeechRecognitionInstance;
       webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
@@ -101,12 +101,30 @@ export function AiAssistantPage() {
     if (!SpeechRec) {
       showToast({
         title: "Voice input not supported in this browser",
-        description: "Use Chrome or Edge for free Web Speech voice recognition.",
+        description: "Use Chrome or Edge on HTTPS/localhost for free Web Speech voice recognition.",
         variant: "warning",
       });
       return;
     }
     stopSpeaking();
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore if already stopped
+    }
+
+    // Explicitly verify mic permission via getUserMedia before starting Web Speech
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Microphone access was denied or no mic was found.";
+        showToast({ title: "Microphone blocked", description: msg, variant: "error" });
+        return;
+      }
+    }
+
     const rec = new SpeechRec();
     rec.lang = language;
     rec.interimResults = false;
@@ -125,14 +143,33 @@ export function AiAssistantPage() {
     };
     rec.onerror = (ev) => {
       setListening(false);
-      if (ev.error !== "aborted" && ev.error !== "no-speech") {
-        showToast({ title: "Microphone error", description: ev.error, variant: "error" });
-      }
+      if (ev.error === "aborted" || ev.error === "no-speech") return;
+      const friendly: Record<string, string> = {
+        "not-allowed": "Microphone permission denied. Allow microphone access in browser site settings.",
+        "service-not-allowed": "Speech recognition service is blocked by browser privacy/ad-block settings.",
+        "audio-capture": "No working microphone device was detected.",
+        network: "Browser speech recognition could not reach its speech service (check internet or try Chrome).",
+        "language-not-supported": `Selected language (${language}) is not supported by this browser's speech engine.`,
+      };
+      showToast({
+        title: `Microphone error (${ev.error})`,
+        description: friendly[ev.error] ?? ev.error,
+        variant: "error",
+      });
     };
     rec.onend = () => {
       setListening(false);
     };
-    rec.start();
+    try {
+      rec.start();
+    } catch (err) {
+      setListening(false);
+      showToast({
+        title: "Could not start microphone",
+        description: err instanceof Error ? err.message : "Speech recognition failed to start.",
+        variant: "error",
+      });
+    }
   }, [language, showToast, stopSpeaking]);
 
   const speakText = useCallback(
