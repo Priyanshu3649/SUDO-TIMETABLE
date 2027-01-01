@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Database, Mic, MicOff, Plus, Send, Trash2, Volume2, VolumeX } from "lucide-react";
+import { Bot, Database, Mic, MicOff, Phone, PhoneOff, Plus, Send, Trash2, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
@@ -66,14 +66,17 @@ export function AiAssistantPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [language, setLanguage] = useState<string>("en-IN");
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
-  const [twoWayLoop, setTwoWayLoop] = useState<boolean>(false);
+  const [inCall, setInCall] = useState<boolean>(false);
+  const [speechDetected, setSpeechDetected] = useState<boolean>(false);
   const [listening, setListening] = useState<boolean>(false);
   const [speaking, setSpeaking] = useState<boolean>(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const autoStopTimerRef = useRef<number | null>(null);
-  const twoWayRef = useRef(twoWayLoop);
-  twoWayRef.current = twoWayLoop;
+  const vadTimerRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const inCallRef = useRef(inCall);
+  inCallRef.current = inCall;
 
   const { data: status } = useQuery({
     queryKey: ["ai-status"],
@@ -109,6 +112,15 @@ export function AiAssistantPage() {
       window.clearTimeout(autoStopTimerRef.current);
       autoStopTimerRef.current = null;
     }
+    if (vadTimerRef.current !== null) {
+      window.clearInterval(vadTimerRef.current);
+      vadTimerRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setSpeechDetected(false);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   }, []);
@@ -130,7 +142,7 @@ export function AiAssistantPage() {
       setSpeaking(true);
       utterance.onend = () => {
         setSpeaking(false);
-        if (twoWayRef.current && onDone) onDone();
+        if (inCallRef.current && onDone) onDone();
       };
       utterance.onerror = () => setSpeaking(false);
       window.speechSynthesis.speak(utterance);
@@ -171,11 +183,17 @@ export function AiAssistantPage() {
     },
     onError: (err: Error) => {
       showToast({ title: "Voice processing failed", description: err.message, variant: "error" });
+      if (inCallRef.current) {
+        window.setTimeout(() => {
+          if (inCallRef.current) void startListening();
+        }, 600);
+      }
     },
   });
 
   const startListening = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setInCall(false);
       showToast({
         title: "Microphone recording unsupported",
         description: "Your browser does not support audio recording.",
@@ -189,6 +207,7 @@ export function AiAssistantPage() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (err) {
+      setInCall(false);
       const msg = err instanceof Error ? err.message : "Microphone permission denied or no mic connected.";
       showToast({ title: "Microphone access failed", description: msg, variant: "error" });
       return;
@@ -200,17 +219,60 @@ export function AiAssistantPage() {
     const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     mediaRecorderRef.current = recorder;
 
+    let hasSpoken = false;
+    let lastSpeechAt = Date.now();
+
+    // Live Voice Activity Detection (VAD) for hands-free phone-call turn taking
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.fftSize);
+
+      vadTimerRef.current = window.setInterval(() => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 1) {
+          const norm = (data[i]! - 128) / 128;
+          sum += norm * norm;
+        }
+        const rms = Math.sqrt(sum / data.length);
+        if (rms > 0.025) {
+          if (!hasSpoken) {
+            hasSpoken = true;
+            setSpeechDetected(true);
+          }
+          lastSpeechAt = Date.now();
+        } else if (inCallRef.current && hasSpoken && Date.now() - lastSpeechAt >= 1100) {
+          if (mediaRecorderRef.current?.state === "recording") {
+            mediaRecorderRef.current.stop();
+          }
+        }
+      }, 80);
+    } catch {
+      // Fallback: user clicks Stop & Send manually
+    }
+
     recorder.ondataavailable = (ev) => {
       if (ev.data && ev.data.size > 0) chunks.push(ev.data);
     };
 
     recorder.onstop = async () => {
       setListening(false);
+      const spoke = hasSpoken;
       stopRecordingTracks();
       const finalType = recorder.mimeType || mimeType || "audio/webm";
       const blob = new Blob(chunks, { type: finalType });
-      if (blob.size < 400) {
-        showToast({ title: "No audio captured", description: "Please speak for at least 1 second.", variant: "warning" });
+      if ((!spoke && inCallRef.current) || blob.size < 400) {
+        if (inCallRef.current) {
+          void startListening();
+        } else if (blob.size < 400) {
+          showToast({ title: "No audio captured", description: "Please speak for at least 1 second.", variant: "warning" });
+        }
         return;
       }
       try {
@@ -330,15 +392,27 @@ export function AiAssistantPage() {
                 </option>
               ))}
             </select>
-            <label className="flex cursor-pointer items-center gap-1 rounded bg-white/15 px-2 py-0.5">
-              <input
-                type="checkbox"
-                checked={twoWayLoop}
-                onChange={(e) => setTwoWayLoop(e.target.checked)}
-                className="accent-white"
-              />
-              Two-Way Voice
-            </label>
+            <button
+              type="button"
+              onClick={() => {
+                if (inCall) {
+                  setInCall(false);
+                  stopListening();
+                  stopSpeaking();
+                } else {
+                  setVoiceEnabled(true);
+                  setInCall(true);
+                  void startListening();
+                }
+              }}
+              className={`flex items-center gap-1 rounded px-2.5 py-0.5 font-semibold ${
+                inCall ? "bg-red-600 text-white hover:bg-red-700" : "bg-emerald-600 text-white hover:bg-emerald-700"
+              }`}
+              title="Hands-free real-time phone-call mode with automatic speech detection"
+            >
+              {inCall ? <PhoneOff size={12} /> : <Phone size={12} />}
+              {inCall ? "End Call" : "Start Call"}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -424,7 +498,11 @@ export function AiAssistantPage() {
           )}
           {listening && (
             <div className="text-xs font-semibold text-red-600">
-              Recording... Speak your question, then click &ldquo;Stop &amp; Send&rdquo;.
+              {inCall
+                ? speechDetected
+                  ? "In Call · Hearing you... (pause 1s to auto-send)"
+                  : "In Call · Listening... Speak naturally whenever ready."
+                : "Recording... Speak your question, then click \"Stop & Send\"."}
             </div>
           )}
           {busy && (
