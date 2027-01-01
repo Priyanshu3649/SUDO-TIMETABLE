@@ -1,0 +1,1320 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// Authenticated application roles. Public visitors are intentionally not stored.
+enum UserRole {
+  PlatformAdmin
+  SchoolOwner
+  SchoolAdmin
+  PersonalTeacher
+  Teacher
+  Admin
+  SuperAdmin
+  Principal
+  VicePrincipal
+  Student
+  Parent
+}
+
+enum SchoolMemberRole {
+  SchoolOwner
+  SchoolAdmin
+  Teacher
+  Principal
+  VicePrincipal
+  Student
+  Parent
+}
+
+enum InvitationStatus {
+  Pending
+  Accepted
+  Revoked
+  Expired
+}
+
+/// Stable weekday enum for indexed schedule queries and future attendance joins.
+enum DayOfWeek {
+  Monday
+  Tuesday
+  Wednesday
+  Thursday
+  Friday
+  Saturday
+  Sunday
+}
+
+/// Full timetable lifecycle: Draft → Generated → UnderReview → Approved → Published → Archived
+enum TimetableVersionStatus {
+  Draft
+  Generated
+  UnderReview
+  Approved
+  Published
+  Archived
+}
+
+/// Teacher absence scope
+enum AbsenceType {
+  FullDay
+  HalfDay
+  SelectedPeriods
+}
+
+/// Substitution assignment status
+enum SubstitutionStatus {
+  Pending
+  Assigned
+  Unresolved
+  Cancelled
+  Completed
+}
+
+/// Notification delivery channel
+enum DeliveryChannel {
+  InApp
+  Email
+  WhatsApp
+  WebPush
+}
+
+/// Notification delivery status per channel
+enum DeliveryStatus {
+  Pending
+  Queued
+  Sent
+  Delivered
+  Failed
+  Cancelled
+}
+
+/// Published schedules are user-facing. Cancelled & Archived schedules remain queryable history.
+enum ScheduleStatus {
+  Published
+  Cancelled
+  Archived
+}
+
+/// Teacher edit requests move through admin review before schedules are changed.
+enum ScheduleRequestStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+/// Notification categories for UI filtering and Socket.IO event fanout.
+enum NotificationType {
+  Info
+  Success
+  Warning
+  Danger
+  Schedule
+  Request
+  System
+}
+
+/// Normalized audit actions for analytics and compliance reporting.
+enum AuditAction {
+  Create
+  Update
+  Delete
+  Login
+  Logout
+  Approve
+  Reject
+  Publish
+  Archive
+  Generate
+  Override
+}
+
+/// Authenticated user account. Teacher profile data is stored separately.
+model User {
+  id           String   @id @default(uuid()) @db.Char(36)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String?  @map("password_hash") @db.Text
+  googleId     String?  @unique @map("google_id") @db.VarChar(255)
+  role         UserRole @default(Teacher)
+  isActive     Boolean  @default(true) @map("is_active")
+  name         String?  @db.VarChar(180)
+  phone        String?  @db.VarChar(32)
+  mfaEnabled   Boolean  @default(false) @map("mfa_enabled")
+  mfaSecret    String?  @map("mfa_secret") @db.VarChar(64)
+  preferredLocale String @default("en") @map("preferred_locale") @db.VarChar(16)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  teacher                  Teacher?
+  ownedSchools             School[]          @relation("SchoolOwner")
+  schoolMemberships        SchoolMembership[]
+  sentInvitations          Invitation[]      @relation("InvitationSender")
+  notifications            Notification[]
+  refreshTokens            RefreshToken[]
+  auditLogs                AuditLog[]        @relation("AuditActor")
+  reviewedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestReviewer")
+  personalSubjects         Subject[]         @relation("PersonalSubjectOwner")
+  personalRooms            Room[]            @relation("PersonalRoomOwner")
+  personalClasses          Class[]           @relation("PersonalClassOwner")
+  personalTimeSlots        TimeSlot[]        @relation("PersonalTimeSlotOwner")
+  markedAbsences           TeacherAbsence[]  @relation("AbsenceMarker")
+  uploadedBatches          AbsenceUploadBatch[] @relation("AbsenceUploader")
+  assignedSubstitutions    Substitution[]    @relation("SubstitutionAssigner")
+  approvedTimetableVersions TimetableVersion[] @relation("TimetableVersionApprover")
+  publishedTimetableVersions TimetableVersion[] @relation("TimetableVersionPublisher")
+  receivedDeliveryLogs     NotificationDeliveryLog[] @relation("NotificationRecipient")
+  studentProfile           Student?
+  parentProfile            Parent?
+  aiExecutionLogs          AiExecutionLog[]
+
+  @@index([role])
+  @@index([isActive])
+  @@map("users")
+}
+
+/// Tenant boundary for school-managed timetable data. Null schoolId means personal mode.
+model School {
+  id           String   @id @default(uuid()) @db.Char(36)
+  name         String   @db.VarChar(180)
+  slug         String   @unique @db.VarChar(120)
+  logo         String?  @db.Text
+  country      String?  @db.VarChar(120)
+  timezone     String   @default("UTC") @db.VarChar(80)
+  academicYear String   @map("academic_year") @db.VarChar(24)
+  ownerId      String   @map("owner_id") @db.Char(36)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  owner           User               @relation("SchoolOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memberships     SchoolMembership[]
+  invitations     Invitation[]
+  teachers        Teacher[]
+  subjects        Subject[]
+  rooms           Room[]
+  classes         Class[]
+  timeSlots       TimeSlot[]
+  schedules       Schedule[]
+  scheduleRequests ScheduleRequest[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+  settings        SchoolSettings?
+  bellSchedules   BellSchedule[]
+  timetableVersions TimetableVersion[]
+  teacherAbsences TeacherAbsence[]
+  absenceUploadBatches AbsenceUploadBatch[]
+  substitutions   Substitution[]
+  deliveryLogs    NotificationDeliveryLog[]
+  subjectAllocations SubjectAllocation[]
+  teacherAssignments TeacherAssignment[]
+  schoolHolidays  SchoolHoliday[]
+  teacherLeaves   TeacherLeave[]
+  teacherAvailability TeacherAvailability[]
+  departments     Department[]
+  academicYears   AcademicYear[]
+  sections        Section[]
+  studentGroups   StudentGroup[]
+  electiveBaskets ElectiveBasket[]
+  students        Student[]
+  parents         Parent[]
+  aiExecutionLogs AiExecutionLog[]
+
+  @@index([ownerId])
+  @@index([isActive])
+  @@map("schools")
+}
+
+model SchoolMembership {
+  id        String           @id @default(uuid()) @db.Char(36)
+  schoolId  String           @map("school_id") @db.Char(36)
+  userId    String           @map("user_id") @db.Char(36)
+  role      SchoolMemberRole
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, userId])
+  @@index([userId])
+  @@index([schoolId, role])
+  @@map("school_memberships")
+}
+
+model Invitation {
+  id          String           @id @default(uuid()) @db.Char(36)
+  schoolId    String           @map("school_id") @db.Char(36)
+  email       String?          @db.VarChar(255)
+  tokenHash   String   @unique @map("token_hash") @db.VarChar(255)
+  role        SchoolMemberRole
+  status      InvitationStatus @default(Pending)
+  invitedById String           @map("invited_by_id") @db.Char(36)
+  acceptedById String?         @map("accepted_by_id") @db.Char(36)
+  expiresAt   DateTime         @map("expires_at")
+  acceptedAt  DateTime?        @map("accepted_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  invitedBy User   @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@index([schoolId])
+  @@index([email])
+  @@index([status])
+  @@map("invitations")
+}
+
+/// Classification of a subject. Sports/Lab lectures are scheduled as consecutive
+/// double blocks; Academic/NonAcademic lectures may be scheduled as single periods.
+enum SubjectCategory {
+  Academic
+  Sports
+  Lab
+  NonAcademic
+}
+
+/// Teacher profile attached one-to-one to a User.
+model Teacher {
+  id           String   @id @default(uuid()) @db.Char(36)
+  schoolId     String?  @map("school_id") @db.Char(36)
+  userId       String   @unique @map("user_id") @db.Char(36)
+  fullName     String   @map("full_name") @db.VarChar(160)
+  employeeCode String   @unique @map("employee_code") @db.VarChar(64)
+  /// Optional contact email for the teacher profile. Unique when present; NULLs are allowed
+  /// so existing rows stay valid (MySQL permits multiple NULLs in a unique index).
+  email        String?  @unique @db.VarChar(255)
+  department   String   @db.VarChar(120)
+  numericCode    String?  @map("numeric_code") @db.Char(3)
+  alphaCode      String?  @map("alpha_code") @db.Char(3)
+  phone          String?  @db.VarChar(40)
+  whatsappNumber String?  @map("whatsapp_number") @db.VarChar(40)
+  avatar       String?  @db.Text
+  color        String?  @db.VarChar(24)
+  minGrade     Int?     @map("min_grade")
+  maxGrade     Int?     @map("max_grade")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user                     User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  schedules                Schedule[]
+  scheduleRequests         ScheduleRequest[] @relation("ScheduleRequestTeacher")
+  proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedTeacher")
+  absences                 TeacherAbsence[]
+  originalSubstitutions    Substitution[]    @relation("SubstitutionOriginalTeacher")
+  substituteSubstitutions  Substitution[]    @relation("SubstitutionSubstituteTeacher")
+  assignments              TeacherAssignment[]
+  classTeacherOf           Class[]           @relation("ClassTeacher")
+  leaves                   TeacherLeave[]
+  availability             TeacherAvailability[]
+
+  @@unique([schoolId, numericCode])
+  @@unique([schoolId, alphaCode])
+  @@index([department])
+  @@index([schoolId])
+  @@map("teachers")
+}
+
+/// Academic subject that can be assigned to a timetable entry.
+model Subject {
+  id        String   @id @default(uuid()) @db.Char(36)
+  schoolId  String?  @map("school_id") @db.Char(36)
+  ownerId   String?  @map("owner_id") @db.Char(36)
+  name      String   @db.VarChar(160)
+  shortCode String   @map("short_code") @db.VarChar(32)
+  category  SubjectCategory @default(Academic)
+  /// How many classes may occupy this subject-resource in the same slot (Library=3, PE=4, labs=1).
+  maxConcurrentClasses Int @default(1) @map("max_concurrent_classes")
+  color     String?  @db.VarChar(24)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  schedules                Schedule[]
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  owner                    User?             @relation("PersonalSubjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedSubject")
+  allocations              SubjectAllocation[]
+  teacherAssignments       TeacherAssignment[]
+
+  @@index([name])
+  @@index([schoolId])
+  @@index([ownerId])
+  @@unique([schoolId, shortCode])
+  @@unique([ownerId, shortCode])
+  @@map("subjects")
+}
+
+/// Physical classroom, lab, library, hall, or any school-defined space.
+model Room {
+  id         String   @id @default(uuid()) @db.Char(36)
+  schoolId   String?  @map("school_id") @db.Char(36)
+  ownerId    String?  @map("owner_id") @db.Char(36)
+  roomNumber String   @map("room_number") @db.VarChar(64)
+  building   String   @db.VarChar(120)
+  capacity   Int
+  roomType   String   @map("room_type") @db.VarChar(80)
+  /// How many classes may occupy this room in the same slot (classroom/lab=1, Library=3, Sports=4).
+  maxConcurrentClasses Int @default(1) @map("max_concurrent_classes")
+  equipmentTags        Json? @map("equipment_tags")
+  maintenanceNotes     String? @map("maintenance_notes") @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  schedules                Schedule[]
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  owner                    User?             @relation("PersonalRoomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedRoom")
+
+  @@index([roomType])
+  @@index([building])
+  @@index([schoolId])
+  @@index([ownerId])
+  @@unique([schoolId, roomNumber])
+  @@unique([ownerId, roomNumber])
+  @@map("rooms")
+}
+
+/// Student cohort for an academic year. Names are school-defined.
+model Class {
+  id           String   @id @default(uuid()) @db.Char(36)
+  schoolId     String?  @map("school_id") @db.Char(36)
+  ownerId      String?  @map("owner_id") @db.Char(36)
+  name         String   @db.VarChar(80)
+  section      String   @db.VarChar(16)
+  academicYear String   @map("academic_year") @db.VarChar(24)
+  /// Senior-secondary stream, e.g. Science, Commerce, Arts.
+  stream       String?  @db.VarChar(80)
+  /// Sub-track within a stream, e.g. Medical, Non-Medical, General.
+  subStream    String?  @map("sub_stream") @db.VarChar(80)
+  /// Form/class teacher responsible for the first-period duty.
+  classTeacherId String? @map("class_teacher_id") @db.Char(36)
+  /// Optional weekly games period: weekday on which this class has games.
+  gamesDayOfWeek DayOfWeek? @map("games_day_of_week")
+  /// Optional weekly games period: period number of the games slot.
+  gamesPeriodNumber Int? @map("games_period_number")
+  /// Number of consecutive periods the games block spans (1 = single period, 2 = double block).
+  gamesPeriodCount Int @default(1) @map("games_period_count")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  schedules                Schedule[]
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  owner                    User?             @relation("PersonalClassOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedClass")
+  subjectAllocations       SubjectAllocation[]
+  teacherAssignments       TeacherAssignment[]
+  sections                 Section[]
+  students                 Student[]
+  classTeacher             Teacher?           @relation("ClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
+
+  @@unique([schoolId, name, section, academicYear])
+  @@unique([ownerId, name, section, academicYear])
+  @@index([academicYear])
+  @@index([schoolId])
+  @@index([ownerId])
+  @@map("classes")
+}
+
+/// Tenant-scoped timeline entry. Periods, breaks, lunch, assemblies, exams, and custom events are all data.
+model TimeSlot {
+  id           String   @id @default(uuid()) @db.Char(36)
+  schoolId     String?  @map("school_id") @db.Char(36)
+  ownerId      String?  @map("owner_id") @db.Char(36)
+  label        String   @default("Period") @db.VarChar(120)
+  slotType     String   @default("Period") @map("slot_type") @db.VarChar(80)
+  sortOrder    Int      @default(0) @map("sort_order")
+  periodNumber Int      @map("period_number")
+  startTime    DateTime @map("start_time") @db.Time(0)
+  endTime      DateTime @map("end_time") @db.Time(0)
+  isBreak      Boolean  @default(false) @map("is_break")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school                   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  owner                    User?             @relation("PersonalTimeSlotOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  schedules                Schedule[]
+  proposedScheduleRequests ScheduleRequest[] @relation("ScheduleRequestProposedTimeSlot")
+
+  @@unique([schoolId, periodNumber])
+  @@unique([ownerId, periodNumber])
+  @@unique([schoolId, sortOrder])
+  @@unique([ownerId, sortOrder])
+  @@index([schoolId])
+  @@index([ownerId])
+  @@index([slotType])
+  @@index([isBreak])
+  @@map("time_slots")
+}
+
+/// Published timetable entry. Conflict checks use indexed teacher/room/class/day/slot fields.
+model Schedule {
+  id         String         @id @default(uuid()) @db.Char(36)
+  schoolId   String?        @map("school_id") @db.Char(36)
+  teacherId  String         @map("teacher_id") @db.Char(36)
+  classId    String         @map("class_id") @db.Char(36)
+  subjectId  String         @map("subject_id") @db.Char(36)
+  roomId     String?        @map("room_id") @db.Char(36)
+  timeSlotId String         @map("time_slot_id") @db.Char(36)
+  dayOfWeek  DayOfWeek      @map("day_of_week")
+  status        ScheduleStatus @default(Published)
+  isLocked      Boolean        @default(false) @map("is_locked")
+  notes         String?        @db.Text
+  cancelReason  String?        @map("cancel_reason") @db.VarChar(255)
+  cancelledAt   DateTime?      @map("cancelled_at")
+  cancelledById String?        @map("cancelled_by_id") @db.Char(36)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  teacher  Teacher           @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  class    Class             @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject  Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  room     Room?             @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  timeSlot TimeSlot          @relation(fields: [timeSlotId], references: [id], onDelete: Restrict)
+  school   School?           @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  requests ScheduleRequest[]
+
+  @@index([teacherId])
+  @@index([roomId])
+  @@index([classId])
+  @@index([dayOfWeek])
+  @@index([timeSlotId])
+  @@index([status])
+  @@index([schoolId])
+  @@index([teacherId, dayOfWeek, timeSlotId])
+  @@index([roomId, dayOfWeek, timeSlotId])
+  @@index([classId, dayOfWeek, timeSlotId])
+  @@map("schedules")
+}
+
+/// Proposed teacher change. Approved requests can later publish into Schedule.
+model ScheduleRequest {
+  id                 String                @id @default(uuid()) @db.Char(36)
+  schoolId           String?               @map("school_id") @db.Char(36)
+  scheduleId         String?               @map("schedule_id") @db.Char(36)
+  teacherId          String                @map("teacher_id") @db.Char(36)
+  proposedTeacherId  String?               @map("proposed_teacher_id") @db.Char(36)
+  proposedClassId    String?               @map("proposed_class_id") @db.Char(36)
+  proposedSubjectId  String?               @map("proposed_subject_id") @db.Char(36)
+  proposedRoomId     String?               @map("proposed_room_id") @db.Char(36)
+  proposedTimeSlotId String?               @map("proposed_time_slot_id") @db.Char(36)
+  proposedDayOfWeek  DayOfWeek?            @map("proposed_day_of_week")
+  proposedNotes      String?               @map("proposed_notes") @db.Text
+  reason             String                @db.Text
+  requestStatus      ScheduleRequestStatus @default(Pending) @map("request_status")
+  reviewedById       String?               @map("reviewed_by_id") @db.Char(36)
+  reviewedAt         DateTime?             @map("reviewed_at")
+  comments           String?               @db.Text
+  createdAt          DateTime              @default(now()) @map("created_at")
+
+  schedule         Schedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  teacher          Teacher   @relation("ScheduleRequestTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
+  proposedTeacher  Teacher?  @relation("ScheduleRequestProposedTeacher", fields: [proposedTeacherId], references: [id], onDelete: Restrict)
+  proposedClass    Class?    @relation("ScheduleRequestProposedClass", fields: [proposedClassId], references: [id], onDelete: Restrict)
+  proposedSubject  Subject?  @relation("ScheduleRequestProposedSubject", fields: [proposedSubjectId], references: [id], onDelete: Restrict)
+  proposedRoom     Room?     @relation("ScheduleRequestProposedRoom", fields: [proposedRoomId], references: [id], onDelete: Restrict)
+  proposedTimeSlot TimeSlot? @relation("ScheduleRequestProposedTimeSlot", fields: [proposedTimeSlotId], references: [id], onDelete: Restrict)
+  reviewedBy       User?     @relation("ScheduleRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  school           School?   @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+
+  @@index([scheduleId])
+  @@index([teacherId])
+  @@index([requestStatus])
+  @@index([reviewedById])
+  @@index([createdAt])
+  @@index([schoolId])
+  @@map("schedule_requests")
+}
+
+/// User-facing notification. Socket.IO can broadcast after this row is created.
+model Notification {
+  id        String           @id @default(uuid()) @db.Char(36)
+  schoolId  String?          @map("school_id") @db.Char(36)
+  userId    String           @map("user_id") @db.Char(36)
+  title     String           @db.VarChar(160)
+  message   String           @db.Text
+  type      NotificationType @default(Info)
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([type])
+  @@index([isRead])
+  @@index([createdAt])
+  @@index([schoolId])
+  @@map("notifications")
+}
+
+/// Immutable record of important actions for review, compliance, and analytics.
+model AuditLog {
+  id           String      @id @default(uuid()) @db.Char(36)
+  schoolId     String?     @map("school_id") @db.Char(36)
+  actorId      String      @map("actor_id") @db.Char(36)
+  entity       String      @db.VarChar(120)
+  entityId     String      @map("entity_id") @db.Char(36)
+  action       AuditAction
+  previousData Json?       @map("previous_data")
+  newData      Json?       @map("new_data")
+  timestamp    DateTime    @default(now())
+
+  actor User @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([entity, entityId])
+  @@index([action])
+  @@index([timestamp])
+  @@index([schoolId])
+  @@map("audit_logs")
+}
+
+/// Single-row school configuration. Keep singletonKey set to "default".
+model SchoolSettings {
+  id                  String      @id @default(uuid()) @db.Char(36)
+  schoolId            String?     @unique @map("school_id") @db.Char(36)
+  singletonKey        String      @unique @default("default") @map("singleton_key") @db.VarChar(32)
+  schoolName          String      @map("school_name") @db.VarChar(180)
+  workingDays         Json        @map("working_days")
+  academicYear        String      @map("academic_year") @db.VarChar(24)
+  defaultPeriodLength Int         @map("default_period_length")
+  timezone            String      @default("UTC") @db.VarChar(80)
+  requireApprovalForTeacherEdits Boolean @default(true) @map("require_approval_for_teacher_edits")
+  createdAt           DateTime    @default(now()) @map("created_at")
+  updatedAt           DateTime    @updatedAt @map("updated_at")
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("school_settings")
+}
+
+/// Hashed refresh token storage. Raw refresh tokens are never persisted.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  tokenHash   String   @unique @map("token_hash") @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([revokedAt])
+  @@map("refresh_tokens")
+}
+
+/// Named bell schedule (e.g. "Regular", "Summer", "Half-Day"). Contains ordered time blocks.
+model BellSchedule {
+  id           String   @id @default(uuid()) @db.Char(36)
+  schoolId     String   @map("school_id") @db.Char(36)
+  name         String   @db.VarChar(120)
+  description  String?  @db.Text
+  templateType String   @default("Regular") @map("template_type") @db.VarChar(80)
+  shift        String   @default("General") @db.VarChar(40)
+  weekRotation String   @default("All") @map("week_rotation") @db.VarChar(24)
+  saturdayRule String   @default("Every") @map("saturday_rule") @db.VarChar(32)
+  isActive     Boolean  @default(false) @map("is_active")
+  isDefault    Boolean  @default(false) @map("is_default")
+  effectiveFrom DateTime? @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+  applicableDays Json    @default("[]") @map("applicable_days")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school      School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  timeBlocks  BellTimeBlock[]
+
+  @@index([schoolId])
+  @@index([isActive])
+  @@map("bell_schedules")
+}
+
+/// A single time block within a bell schedule (period, break, lunch, assembly, etc.)
+model BellTimeBlock {
+  id             String   @id @default(uuid()) @db.Char(36)
+  bellScheduleId String   @map("bell_schedule_id") @db.Char(36)
+  label          String   @db.VarChar(120)
+  blockType      String   @default("Period") @map("block_type") @db.VarChar(80)
+  periodNumber   Int?     @map("period_number")
+  startTime      String   @map("start_time") @db.VarChar(8)
+  endTime        String   @map("end_time") @db.VarChar(8)
+  durationMinutes Int     @map("duration_minutes")
+  sortOrder      Int      @default(0) @map("sort_order")
+  isBreak        Boolean  @default(false) @map("is_break")
+  isSchedulable  Boolean  @default(true) @map("is_schedulable")
+  isFixed        Boolean  @default(false) @map("is_fixed")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  bellSchedule BellSchedule @relation(fields: [bellScheduleId], references: [id], onDelete: Cascade)
+
+  @@index([bellScheduleId])
+  @@index([blockType])
+  @@map("bell_time_blocks")
+}
+
+/// Versioned timetable for a class/section/academic year. Only one Published per scope.
+model TimetableVersion {
+  id             String                @id @default(uuid()) @db.Char(36)
+  schoolId       String                @map("school_id") @db.Char(36)
+  classId        String?               @map("class_id") @db.Char(36)
+  academicYear   String                @map("academic_year") @db.VarChar(24)
+  versionName    String                @map("version_name") @db.VarChar(120)
+  versionNumber  Int                   @default(1) @map("version_number")
+  status         TimetableVersionStatus @default(Draft)
+  bellScheduleId String?               @map("bell_schedule_id") @db.Char(36)
+  effectiveFrom  DateTime?             @map("effective_from") @db.Date
+  effectiveTo    DateTime?             @map("effective_to") @db.Date
+  generatedAt    DateTime?             @map("generated_at")
+  approvedAt     DateTime?             @map("approved_at")
+  publishedAt    DateTime?             @map("published_at")
+  approvedById   String?               @map("approved_by_id") @db.Char(36)
+  publishedById  String?               @map("published_by_id") @db.Char(36)
+  notes          String?               @db.Text
+  createdAt      DateTime              @default(now()) @map("created_at")
+  updatedAt      DateTime              @updatedAt @map("updated_at")
+
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  approvedBy  User?     @relation("TimetableVersionApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  publishedBy User?     @relation("TimetableVersionPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@index([schoolId])
+  @@index([classId])
+  @@index([status])
+  @@index([academicYear])
+  @@map("timetable_versions")
+}
+
+/// Record of a teacher being absent for a date/period range.
+model TeacherAbsence {
+  id              String      @id @default(uuid()) @db.Char(36)
+  schoolId        String      @map("school_id") @db.Char(36)
+  teacherId       String      @map("teacher_id") @db.Char(36)
+  absenceDate     DateTime    @map("absence_date") @db.Date
+  absenceType     AbsenceType @default(FullDay) @map("absence_type")
+  affectedPeriods Json?       @map("affected_periods")
+  reason          String?     @db.Text
+  uploadBatchId   String?     @map("upload_batch_id") @db.Char(36)
+  markedById      String      @map("marked_by_id") @db.Char(36)
+  isCancelled     Boolean     @default(false) @map("is_cancelled")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  school        School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher       Teacher         @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  markedBy      User            @relation("AbsenceMarker", fields: [markedById], references: [id], onDelete: Restrict)
+  substitutions Substitution[]
+  uploadBatch   AbsenceUploadBatch? @relation(fields: [uploadBatchId], references: [id], onDelete: SetNull)
+
+  @@unique([schoolId, teacherId, absenceDate])
+  @@index([schoolId])
+  @@index([teacherId])
+  @@index([absenceDate])
+  @@map("teacher_absences")
+}
+
+/// Tracks a file upload batch for bulk teacher absences.
+model AbsenceUploadBatch {
+  id              String   @id @default(uuid()) @db.Char(36)
+  schoolId        String   @map("school_id") @db.Char(36)
+  uploadedById    String   @map("uploaded_by_id") @db.Char(36)
+  originalFilename String  @map("original_filename") @db.VarChar(255)
+  fileType        String   @map("file_type") @db.VarChar(32)
+  totalRows       Int      @default(0) @map("total_rows")
+  matchedRows     Int      @default(0) @map("matched_rows")
+  unmatchedRows   Int      @default(0) @map("unmatched_rows")
+  errorRows       Int      @default(0) @map("error_rows")
+  processingStatus String  @default("Processing") @map("processing_status") @db.VarChar(32)
+  errorDetails    Json?    @map("error_details")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  uploadedBy  User             @relation("AbsenceUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  absences    TeacherAbsence[]
+
+  @@index([schoolId])
+  @@index([processingStatus])
+  @@map("absence_upload_batches")
+}
+
+/// Substitution assignment for an affected lecture when a teacher is absent.
+model Substitution {
+  id                String             @id @default(uuid()) @db.Char(36)
+  schoolId          String             @map("school_id") @db.Char(36)
+  absenceId         String             @map("absence_id") @db.Char(36)
+  originalScheduleId String?           @map("original_schedule_id") @db.Char(36)
+  originalTeacherId String             @map("original_teacher_id") @db.Char(36)
+  substituteTeacherId String?          @map("substitute_teacher_id") @db.Char(36)
+  classId           String             @map("class_id") @db.Char(36)
+  subjectId         String             @map("subject_id") @db.Char(36)
+  roomId            String?            @map("room_id") @db.Char(36)
+  timeSlotId        String             @map("time_slot_id") @db.Char(36)
+  dayOfWeek         DayOfWeek          @map("day_of_week")
+  substitutionDate  DateTime           @map("substitution_date") @db.Date
+  status            SubstitutionStatus @default(Pending)
+  rankScore         Float?             @map("rank_score")
+  assignmentMethod  String?            @map("assignment_method") @db.VarChar(32)
+  assignedById      String?            @map("assigned_by_id") @db.Char(36)
+  assignedAt        DateTime?          @map("assigned_at")
+  notes             String?            @db.Text
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  school            School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  absence           TeacherAbsence @relation(fields: [absenceId], references: [id], onDelete: Restrict)
+  originalTeacher   Teacher   @relation("SubstitutionOriginalTeacher", fields: [originalTeacherId], references: [id], onDelete: Restrict)
+  substituteTeacher Teacher?  @relation("SubstitutionSubstituteTeacher", fields: [substituteTeacherId], references: [id], onDelete: SetNull)
+  assignedBy        User?     @relation("SubstitutionAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  deliveryLogs      NotificationDeliveryLog[]
+
+  @@index([schoolId])
+  @@index([absenceId])
+  @@index([substituteTeacherId])
+  @@index([substitutionDate])
+  @@index([status])
+  @@map("substitutions")
+}
+
+/// Per-channel delivery log for a notification (e.g. one substitution may send both email + WhatsApp).
+model NotificationDeliveryLog {
+  id              String          @id @default(uuid()) @db.Char(36)
+  schoolId        String          @map("school_id") @db.Char(36)
+  substitutionId  String?         @map("substitution_id") @db.Char(36)
+  recipientUserId String          @map("recipient_user_id") @db.Char(36)
+  channel         DeliveryChannel
+  templateRef     String?         @map("template_ref") @db.VarChar(120)
+  status          DeliveryStatus  @default(Pending)
+  providerResponse Json?          @map("provider_response")
+  failureReason   String?         @map("failure_reason") @db.Text
+  retryCount      Int             @default(0) @map("retry_count")
+  sentAt          DateTime?       @map("sent_at")
+  deliveredAt     DateTime?       @map("delivered_at")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  school        School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  substitution  Substitution? @relation(fields: [substitutionId], references: [id], onDelete: SetNull)
+  recipient     User          @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@index([substitutionId])
+  @@index([status])
+  @@index([channel])
+  @@map("notification_delivery_logs")
+}
+
+/// Subject-class allocation: which subject is taught in which class with what weekly quota.
+model SubjectAllocation {
+  id               String   @id @default(uuid()) @db.Char(36)
+  schoolId         String   @map("school_id") @db.Char(36)
+  subjectId        String   @map("subject_id") @db.Char(36)
+  classId          String   @map("class_id") @db.Char(36)
+  weeklyMinPeriods Int      @default(1) @map("weekly_min_periods")
+  weeklyTargetPeriods Int   @default(5) @map("weekly_target_periods")
+  weeklyMaxPeriods Int      @default(7) @map("weekly_max_periods")
+  isExactQuota     Boolean  @default(false) @map("is_exact_quota")
+  exactQuota       Int?     @map("exact_quota")
+  requiresLab      Boolean  @default(false) @map("requires_lab")
+  requiresDouble   Boolean  @default(false) @map("requires_double")
+  requiresTriple   Boolean  @default(false) @map("requires_triple")
+  preferMorning    Boolean  @default(false) @map("prefer_morning")
+  maxPerDay        Int      @default(2) @map("max_per_day")
+  /// Optional JSON array of allowed weekday names (e.g. ["Wednesday"]). When set,
+  /// the subject may only be scheduled on those days. Used to pin sports lectures
+  /// to a single day per class group. NULL means "any day".
+  allowedDays      Json?    @map("allowed_days")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  school   School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  subject  Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  class    Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, subjectId, classId])
+  @@index([schoolId])
+  @@index([subjectId])
+  @@index([classId])
+  @@map("subject_allocations")
+}
+
+/// Teacher-subject-class assignment: which teacher teaches which subject in which class.
+model TeacherAssignment {
+  id        String   @id @default(uuid()) @db.Char(36)
+  schoolId  String   @map("school_id") @db.Char(36)
+  teacherId String   @map("teacher_id") @db.Char(36)
+  subjectId String   @map("subject_id") @db.Char(36)
+  classId   String?  @map("class_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  class   Class?  @relation(fields: [classId], references: [id], onDelete: SetNull)
+
+  @@unique([schoolId, teacherId, subjectId, classId])
+  @@index([schoolId])
+  @@index([teacherId])
+  @@index([subjectId])
+  @@map("teacher_assignments")
+}
+
+model RbacOverride {
+  id        String   @id @default(uuid()) @db.Char(36)
+  schoolId  String?  @map("school_id") @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  module      String   @db.VarChar(80)
+  actions     Json
+  menuVisible Boolean  @default(true) @map("menu_visible")
+  mode        String   @default("Allow") @db.VarChar(16)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, module])
+  @@index([schoolId])
+  @@map("rbac_overrides")
+}
+
+model ExamSchedule {
+  id              String   @id @default(uuid()) @db.Char(36)
+  schoolId        String?  @map("school_id") @db.Char(36)
+  subjectId       String   @map("subject_id") @db.Char(36)
+  classId         String   @map("class_id") @db.Char(36)
+  roomId          String   @map("room_id") @db.Char(36)
+  invigilatorId   String   @map("invigilator_id") @db.Char(36)
+  examDate        String   @map("exam_date") @db.VarChar(32)
+  startTime       String   @map("start_time") @db.VarChar(16)
+  durationMinutes Int      @map("duration_minutes")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId])
+  @@map("exam_schedules")
+}
+
+model DutyAllocation {
+  id        String   @id @default(uuid()) @db.Char(36)
+  schoolId  String?  @map("school_id") @db.Char(36)
+  teacherId String   @map("teacher_id") @db.Char(36)
+  dutyType  String   @map("duty_type") @db.VarChar(40)
+  dayOfWeek String   @map("day_of_week") @db.VarChar(20)
+  location  String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId])
+  @@map("duty_allocations")
+}
+
+model SyllabusProgress {
+  id                String   @id @default(uuid()) @db.Char(36)
+  schoolId          String?  @map("school_id") @db.Char(36)
+  classId           String   @map("class_id") @db.Char(36)
+  subjectId         String   @map("subject_id") @db.Char(36)
+  totalChapters     Int      @map("total_chapters")
+  completedChapters Int      @map("completed_chapters")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([classId, subjectId])
+  @@index([schoolId])
+  @@map("syllabus_progress")
+}
+
+model CalendarOverride {
+  id              String   @id @default(uuid()) @db.Char(36)
+  schoolId        String?  @map("school_id") @db.Char(36)
+  date            String   @db.VarChar(32)
+  followDayOfWeek String   @map("follow_day_of_week") @db.VarChar(20)
+  reason          String   @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId])
+  @@map("calendar_overrides")
+}
+
+model ExtraLectureRequest {
+  id             String   @id @default(uuid()) @db.Char(36)
+  schoolId       String?  @map("school_id") @db.Char(36)
+  teacherId      String   @map("teacher_id") @db.Char(36)
+  classId        String   @map("class_id") @db.Char(36)
+  subjectId      String   @map("subject_id") @db.Char(36)
+  proposedDate   String   @map("proposed_date") @db.VarChar(32)
+  proposedSlotId String   @map("proposed_slot_id") @db.Char(36)
+  reason         String   @db.VarChar(255)
+  status         String   @default("Pending") @db.VarChar(24)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId])
+  @@map("extra_lecture_requests")
+}
+
+/// School holiday and event calendar
+model SchoolHoliday {
+  id          String   @id @default(uuid()) @db.Char(36)
+  schoolId    String   @map("school_id") @db.Char(36)
+  name        String   @db.VarChar(160)
+  date        String   @db.VarChar(32)
+  endDate     String?  @map("end_date") @db.VarChar(32)
+  holidayType String   @default("Holiday") @map("holiday_type") @db.VarChar(40)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  @@index([schoolId])
+  @@map("school_holidays")
+}
+
+/// Formal teacher leave requests
+model TeacherLeave {
+  id           String   @id @default(uuid()) @db.Char(36)
+  schoolId     String   @map("school_id") @db.Char(36)
+  teacherId    String   @map("teacher_id") @db.Char(36)
+  leaveType    String   @default("SickLeave") @map("leave_type") @db.VarChar(40)
+  fromDate     String   @map("from_date") @db.VarChar(32)
+  toDate       String   @map("to_date") @db.VarChar(32)
+  reason       String   @db.Text
+  status       String   @default("Pending") @db.VarChar(24)
+  reviewedById String?  @map("reviewed_by_id") @db.Char(36)
+  reviewNotes  String?  @map("review_notes") @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  school       School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher      Teacher  @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  @@index([schoolId])
+  @@index([teacherId])
+  @@index([status])
+  @@map("teacher_leaves")
+}
+
+/// Teacher availability preferences by day/time-block
+model TeacherAvailability {
+  id          String   @id @default(uuid()) @db.Char(36)
+  schoolId    String   @map("school_id") @db.Char(36)
+  teacherId   String   @map("teacher_id") @db.Char(36)
+  dayOfWeek   String   @map("day_of_week") @db.VarChar(20)
+  timeSlotId  String?  @map("time_slot_id") @db.Char(36)
+  available   Boolean  @default(true)
+  isProtected Boolean  @default(false) @map("is_protected")
+  notes       String?  @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher     Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  @@unique([schoolId, teacherId, dayOfWeek, timeSlotId])
+  @@index([schoolId])
+  @@index([teacherId])
+  @@map("teacher_availability")
+}
+
+/// Academic department managed entity
+model Department {
+  id            String   @id @default(uuid()) @db.Char(36)
+  schoolId      String   @map("school_id") @db.Char(36)
+  name          String   @db.VarChar(120)
+  code          String?  @db.VarChar(24)
+  headTeacherId String?  @map("head_teacher_id") @db.Char(36)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  school        School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  @@unique([schoolId, name])
+  @@index([schoolId])
+  @@map("departments")
+}
+
+/// Academic year as managed entity
+model AcademicYear {
+  id        String   @id @default(uuid()) @db.Char(36)
+  schoolId  String   @map("school_id") @db.Char(36)
+  name      String   @db.VarChar(24)
+  startDate String   @map("start_date") @db.VarChar(32)
+  endDate   String   @map("end_date") @db.VarChar(32)
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  @@unique([schoolId, name])
+  @@index([schoolId])
+  @@map("academic_years")
+}
+
+/// Notification outbox for email/WhatsApp queuing
+model NotificationOutbox {
+  id          String    @id @default(uuid()) @db.Char(36)
+  schoolId    String?   @map("school_id") @db.Char(36)
+  recipientId String    @map("recipient_id") @db.Char(36)
+  channel     String    @db.VarChar(24)
+  subject     String?   @db.VarChar(200)
+  body        String    @db.Text
+  templateRef String?   @map("template_ref") @db.VarChar(80)
+  status      String    @default("Pending") @db.VarChar(24)
+  retryCount  Int       @default(0) @map("retry_count")
+  lastError   String?   @map("last_error") @db.Text
+  sentAt      DateTime? @map("sent_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  @@index([status])
+  @@index([schoolId])
+  @@map("notification_outbox")
+}
+
+/// Named section (parallel division) within a class cohort, e.g. Class 6 "A".
+model Section {
+  id             String   @id @default(uuid()) @db.Char(36)
+  schoolId       String   @map("school_id") @db.Char(36)
+  classId        String   @map("class_id") @db.Char(36)
+  name           String   @db.VarChar(40)
+  capacity       Int      @default(40)
+  classTeacherId String?  @map("class_teacher_id") @db.Char(36)
+  roomNumber     String?  @map("room_number") @db.VarChar(64)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  school  School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  class   Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  students Student[]
+
+  @@unique([schoolId, classId, name])
+  @@index([schoolId])
+  @@index([classId])
+  @@map("sections")
+}
+
+/// Named grouping of students for electives, houses, clubs, or activities.
+model StudentGroup {
+  id        String   @id @default(uuid()) @db.Char(36)
+  schoolId  String   @map("school_id") @db.Char(36)
+  name      String   @db.VarChar(120)
+  groupType String   @default("Elective") @map("group_type") @db.VarChar(40)
+  classId   String?  @map("class_id") @db.Char(36)
+  capacity  Int      @default(40)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school  School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  members StudentGroupMember[]
+
+  @@unique([schoolId, name])
+  @@index([schoolId])
+  @@map("student_groups")
+}
+
+model StudentGroupMember {
+  id        String   @id @default(uuid()) @db.Char(36)
+  groupId   String   @map("group_id") @db.Char(36)
+  studentId String   @map("student_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  group   StudentGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, studentId])
+  @@index([studentId])
+  @@map("student_group_members")
+}
+
+/// Elective basket: a set of subjects from which a student picks N choices.
+model ElectiveBasket {
+  id         String   @id @default(uuid()) @db.Char(36)
+  schoolId   String   @map("school_id") @db.Char(36)
+  name       String   @db.VarChar(120)
+  classId    String?  @map("class_id") @db.Char(36)
+  classIds   Json?    @map("class_ids")
+  subjectIds Json     @map("subject_ids")
+  minChoices Int      @default(1) @map("min_choices")
+  maxChoices Int      @default(1) @map("max_choices")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, name])
+  @@index([schoolId])
+  @@map("elective_baskets")
+}
+
+/// Student record, optionally linked to a portal User account.
+model Student {
+  id              String   @id @default(uuid()) @db.Char(36)
+  schoolId        String   @map("school_id") @db.Char(36)
+  userId          String?  @unique @map("user_id") @db.Char(36)
+  fullName        String   @map("full_name") @db.VarChar(160)
+  admissionNumber String   @map("admission_number") @db.VarChar(64)
+  classId         String?  @map("class_id") @db.Char(36)
+  sectionId       String?  @map("section_id") @db.Char(36)
+  rollNumber      String?  @map("roll_number") @db.VarChar(32)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  school           School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user             User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  class            Class?               @relation(fields: [classId], references: [id], onDelete: SetNull)
+  section          Section?             @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  groupMemberships StudentGroupMember[]
+  guardians        ParentStudentLink[]
+
+  @@unique([schoolId, admissionNumber])
+  @@index([schoolId])
+  @@index([classId])
+  @@index([sectionId])
+  @@map("students")
+}
+
+/// Parent/guardian record, optionally linked to a portal User account.
+model Parent {
+  id        String   @id @default(uuid()) @db.Char(36)
+  schoolId  String   @map("school_id") @db.Char(36)
+  userId    String?  @unique @map("user_id") @db.Char(36)
+  fullName  String   @map("full_name") @db.VarChar(160)
+  email     String?  @db.VarChar(255)
+  phone     String?  @db.VarChar(40)
+  relation  String   @default("Guardian") @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  school   School              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user     User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  children ParentStudentLink[]
+
+  @@index([schoolId])
+  @@map("parents")
+}
+
+model ParentStudentLink {
+  id        String   @id @default(uuid()) @db.Char(36)
+  parentId  String   @map("parent_id") @db.Char(36)
+  studentId String   @map("student_id") @db.Char(36)
+  isPrimary Boolean  @default(true) @map("is_primary")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  parent  Parent  @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, studentId])
+  @@index([studentId])
+  @@map("parent_student_links")
+}
+
+/// Audit log of AI assistant requests and authorized tool executions.
+model AiExecutionLog {
+  id            String   @id @default(uuid()) @db.Char(36)
+  schoolId      String?  @map("school_id") @db.Char(36)
+  userId        String   @map("user_id") @db.Char(36)
+  toolName      String   @map("tool_name") @db.VarChar(80)
+  arguments     Json?
+  resultSummary String?  @map("result_summary") @db.Text
+  succeeded     Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId])
+  @@index([userId])
+  @@index([toolName])
+  @@map("ai_execution_logs")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  tokenHash String    @unique @map("token_hash") @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model ConstraintRule {
+  id          String   @id @default(uuid()) @db.Char(36)
+  schoolId    String   @map("school_id") @db.Char(36)
+  code        String   @db.VarChar(64)
+  name        String   @db.VarChar(160)
+  category    String   @default("Scheduling") @db.VarChar(64)
+  isHard      Boolean  @default(true) @map("is_hard")
+  isEnabled   Boolean  @default(true) @map("is_enabled")
+  weight      Int      @default(10)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([schoolId, code])
+  @@index([schoolId])
+  @@map("constraint_rules")
+}
+
+model LoginActivity {
+  id        String   @id @default(uuid()) @db.Char(36)
+  userId    String?  @map("user_id") @db.Char(36)
+  email     String   @db.VarChar(255)
+  ipAddress String?  @map("ip_address") @db.VarChar(64)
+  userAgent String?  @map("user_agent") @db.VarChar(255)
+  status    String   @default("Success") @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("login_activities")
+}
+
+model TimetableComment {
+  id         String   @id @default(uuid()) @db.Char(36)
+  schoolId   String   @map("school_id") @db.Char(36)
+  versionId  String?  @map("version_id") @db.Char(36)
+  scheduleId String?  @map("schedule_id") @db.Char(36)
+  authorId   String   @map("author_id") @db.Char(36)
+  authorName String   @map("author_name") @db.VarChar(160)
+  body       String   @db.Text
+  status     String   @default("Open") @db.VarChar(24)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([schoolId])
+  @@index([versionId])
+  @@map("timetable_comments")
+}
+
+model TeacherSwapRequest {
+  id                 String   @id @default(uuid()) @db.Char(36)
+  schoolId           String   @map("school_id") @db.Char(36)
+  requesterTeacherId String   @map("requester_teacher_id") @db.Char(36)
+  targetTeacherId    String   @map("target_teacher_id") @db.Char(36)
+  sourceScheduleId   String   @map("source_schedule_id") @db.Char(36)
+  targetScheduleId   String   @map("target_schedule_id") @db.Char(36)
+  reason             String?  @db.Text
+  status             String   @default("Pending") @db.VarChar(24)
+  reviewedById       String?  @map("reviewed_by_id") @db.Char(36)
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@index([schoolId])
+  @@index([status])
+  @@map("teacher_swap_requests")
+}
+
+model CampusBuilding {
+  id                String   @id @default(uuid()) @db.Char(36)
+  schoolId          String   @map("school_id") @db.Char(36)
+  name              String   @db.VarChar(120)
+  walkingMinutesMap Json?    @map("walking_minutes_map")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@unique([schoolId, name])
+  @@index([schoolId])
+  @@map("campus_buildings")
+}

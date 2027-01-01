@@ -1,0 +1,208 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { appRoutes } from "@school-scheduler/shared";
+import { GraduationCap, Mail } from "lucide-react";
+import { useCallback } from "react";
+import { useForm } from "react-hook-form";
+import { Link, Navigate } from "react-router";
+import { z } from "zod";
+
+import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/features/auth/auth-context";
+import { GoogleAuthButton } from "@/features/auth/google-auth-button";
+import { useGoogleRegister, useRegister } from "@/features/auth/auth-hooks";
+
+const computeAge = (dateOfBirth: string): number | null => {
+  const dob = new Date(`${dateOfBirth}T00:00:00.000Z`);
+  if (Number.isNaN(dob.getTime())) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - dob.getUTCFullYear();
+  const monthDelta = now.getUTCMonth() - dob.getUTCMonth();
+  if (monthDelta < 0 || (monthDelta === 0 && now.getUTCDate() < dob.getUTCDate())) {
+    age -= 1;
+  }
+  return age;
+};
+
+const registerSchema = z
+  .object({
+    dateOfBirth: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter your date of birth."),
+    email: z.string().email("Enter a valid email address."),
+    fullName: z.string().min(1, "Enter your name."),
+    parentalConsent: z.boolean(),
+    password: z.string().min(8, "Password must be at least 8 characters."),
+    rememberMe: z.boolean(),
+  })
+  .superRefine((values, ctx) => {
+    const age = computeAge(values.dateOfBirth);
+    if (age !== null && age >= 13 && age < 16 && !values.parentalConsent) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Users under 16 need a parent or guardian's consent.",
+        path: ["parentalConsent"],
+      });
+    }
+  });
+
+type RegisterFormValues = z.infer<typeof registerSchema>;
+
+export const RegisterPage = () => {
+  const auth = useAuth();
+  const register = useRegister();
+  const googleRegister = useGoogleRegister();
+  const form = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      dateOfBirth: "",
+      email: "",
+      fullName: "",
+      parentalConsent: false,
+      password: "",
+      rememberMe: true,
+    },
+  });
+  const handleGoogleCredential = useCallback(
+    (idToken: string) => {
+      googleRegister.mutate({
+        idToken,
+        rememberMe: form.getValues("rememberMe"),
+      });
+    },
+    [form, googleRegister],
+  );
+  const isSubmitting = register.isPending || googleRegister.isPending;
+  const watchedDob = form.watch("dateOfBirth");
+  const signupAge = watchedDob ? computeAge(watchedDob) : null;
+  const needsParentalConsent = signupAge !== null && signupAge >= 13 && signupAge < 16;
+
+  if (auth.isAuthenticated) {
+    return <Navigate replace to={appRoutes.onboarding} />;
+  }
+
+  return (
+    <div className="grid min-h-screen bg-background px-4 py-6 text-foreground">
+      <div className="mx-auto flex w-full max-w-5xl items-center justify-between self-start">
+        <Link className="text-sm font-semibold" to={appRoutes.landing}>
+          Sudo Timetable
+        </Link>
+        <ThemeToggle />
+      </div>
+
+      <main className="mx-auto flex w-full max-w-md items-center">
+        <Card className="w-full">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-surface">
+              <GraduationCap aria-hidden="true" size={22} />
+            </div>
+            <CardTitle>Create your account</CardTitle>
+            <CardDescription>
+              Start personally, then create or join an institution when you are ready.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-4" onSubmit={form.handleSubmit((values) => register.mutate(values))}>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" htmlFor="fullName">
+                  Name
+                </label>
+                <Input disabled={isSubmitting} id="fullName" {...form.register("fullName")} />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" htmlFor="email">
+                  Email
+                </label>
+                <Input
+                  autoComplete="email"
+                  disabled={isSubmitting}
+                  id="email"
+                  inputMode="email"
+                  {...form.register("email")}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" htmlFor="password">
+                  Password
+                </label>
+                <Input
+                  autoComplete="new-password"
+                  disabled={isSubmitting}
+                  id="password"
+                  type="password"
+                  {...form.register("password")}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium" htmlFor="dateOfBirth">
+                  Date of birth
+                </label>
+                <Input
+                  autoComplete="bday"
+                  disabled={isSubmitting}
+                  id="dateOfBirth"
+                  max={new Date().toISOString().slice(0, 10)}
+                  type="date"
+                  {...form.register("dateOfBirth")}
+                />
+                {signupAge !== null && signupAge < 13 ? (
+                  <p className="text-sm text-destructive">
+                    You must be at least 13 years old to create an account.
+                  </p>
+                ) : null}
+              </div>
+              {needsParentalConsent ? (
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Checkbox disabled={isSubmitting} {...form.register("parentalConsent")} />
+                  My parent or guardian consents to me creating this account.
+                </label>
+              ) : null}
+              {Object.values(form.formState.errors).length > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Complete the required account fields before continuing.
+                </p>
+              ) : null}
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Checkbox disabled={isSubmitting} {...form.register("rememberMe")} />
+                Remember me
+              </label>
+              <Button className="w-full" disabled={isSubmitting} type="submit">
+                <Mail aria-hidden="true" size={17} />
+                {register.isPending ? "Creating account" : "Create account"}
+              </Button>
+            </form>
+
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-border" />
+              <span className="text-xs text-muted-foreground">or</span>
+              <div className="h-px flex-1 bg-border" />
+            </div>
+
+            <GoogleAuthButton
+              intent="register"
+              isPending={googleRegister.isPending}
+              onCredential={handleGoogleCredential}
+              rememberMe={form.watch("rememberMe")}
+            />
+
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              Already have an account?{" "}
+              <Link className="font-medium text-foreground" to={appRoutes.login}>
+                Sign in
+              </Link>
+            </p>
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+};

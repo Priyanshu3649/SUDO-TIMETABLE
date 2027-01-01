@@ -1,0 +1,44 @@
+# Dependencies & virtualenvs
+node_modules
+**/node_modules
+.venv
+solver/.venv
+__pycache__
+*.pyc
+
+# Build & generated artifacts
+dist
+build
+coverage
+server/generated
+client/dist
+*.tsbuildinfo
+
+# Environment & secrets (never commit)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# School / company data & dumps
+docs/*.xlsx
+docs/*.xls
+docs/*.csv
+*.xlsx
+*.xls
+*.sql
+*.dump
+*.sqlite
+backups/
+uploads/
+
+# Logs & OS files
+*.log
+.DS_Store

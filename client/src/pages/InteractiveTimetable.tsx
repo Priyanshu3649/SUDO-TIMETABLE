@@ -1,0 +1,808 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftRight, Ban, Edit3, Lock, Save, X } from "lucide-react";
+import { useMemo, useState } from "react";
+
+import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
+import { Combobox } from "@/components/ui/combobox";
+import { useToast } from "@/components/ui/toast";
+import { TypeaheadSelect } from "@/components/ui/typeahead-select";
+import { apiRequest } from "@/lib/api";
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
+interface ClassOpt { id: string; name: string; section: string }
+interface SubjectOpt { id: string; name: string; shortCode: string; color?: string | null; category?: string | null }
+interface TeacherOpt { id: string; fullName: string; employeeCode: string; alphaCode?: string | null; numericCode?: string | null }
+interface RoomOpt { id: string; roomNumber: string; roomType?: string }
+interface TimeSlotOpt { id: string; label: string; periodNumber: number; startTime: string; endTime: string }
+interface AssignmentOpt { id: string; subjectId: string; teacherId: string }
+
+interface AvailableSubject {
+  subjectId: string;
+  name: string;
+  shortCode: string;
+  color?: string | null;
+  available: boolean;
+  unavailableReason?: string;
+  eligibleTeachers: TeacherOpt[];
+  recommendedTeacher: TeacherOpt | null;
+}
+
+interface ScheduleEntry {
+  id: string;
+  classId: string;
+  subjectId: string;
+  teacherId: string;
+  roomId: string | null;
+  timeSlotId: string;
+  dayOfWeek: string;
+  status?: string;
+  cancelReason?: string | null;
+  isLocked?: boolean;
+  subject?: SubjectOpt;
+  teacher?: TeacherOpt;
+  room?: RoomOpt | null;
+  timeSlot?: TimeSlotOpt;
+}
+
+export function InteractiveTimetablePage() {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+
+  const { data: classes = [] } = useQuery({
+    queryKey: ["classes-list"],
+    queryFn: () => apiRequest<ClassOpt[]>("/api/classes"),
+  });
+  const { data: teachers = [] } = useQuery({
+    queryKey: ["teachers-list"],
+    queryFn: () => apiRequest<TeacherOpt[]>("/api/teachers"),
+  });
+  const { data: rooms = [] } = useQuery({
+    queryKey: ["rooms-list"],
+    queryFn: () => apiRequest<RoomOpt[]>("/api/rooms"),
+  });
+  const { data: timeSlots = [] } = useQuery({
+    queryKey: ["timeslots-list"],
+    queryFn: () => apiRequest<TimeSlotOpt[]>("/api/timeslots"),
+  });
+
+  const [selectedClassId, setSelectedClassId] = useState<string>("");
+  const activeClassId = selectedClassId || classes[0]?.id || "";
+
+  // Subject → assigned teacher map (from Teacher Assignment module)
+  const { data: classAssignments = [] } = useQuery({
+    queryKey: ["class-teacher-assignments", activeClassId],
+    enabled: Boolean(activeClassId),
+    queryFn: () =>
+      apiRequest<AssignmentOpt[]>(
+        `/api/teacher-assignments/class/${encodeURIComponent(activeClassId)}`,
+      ),
+  });
+  const assignedTeacherBySubject = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of classAssignments) {
+      if (!map.has(a.subjectId)) map.set(a.subjectId, a.teacherId);
+    }
+    return map;
+  }, [classAssignments]);
+
+  const { data: schedules = [], isLoading } = useQuery({
+    queryKey: ["interactive-schedules", activeClassId],
+    enabled: Boolean(activeClassId),
+    queryFn: () =>
+      apiRequest<ScheduleEntry[]>(
+        `/api/schedules?classId=${encodeURIComponent(activeClassId)}&limit=500`,
+      ),
+  });
+
+  const { data: electiveBaskets = [] } = useQuery({
+    queryKey: ["elective-baskets"],
+    queryFn: () =>
+      apiRequest<Array<{ id: string; name: string; classId: string | null; classIds: string[] | null; subjectIds: string[] }>>(
+        "/api/elective-baskets",
+      ),
+  });
+
+  const basketBySubject = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!activeClassId) return map;
+    for (const b of electiveBaskets) {
+      const applies = b.classIds?.length
+        ? b.classIds.includes(activeClassId)
+        : b.classId
+          ? b.classId === activeClassId
+          : true;
+      if (!applies) continue;
+      for (const sid of b.subjectIds ?? []) {
+        map.set(sid, b.name);
+      }
+    }
+    return map;
+  }, [electiveBaskets, activeClassId]);
+
+  const [selected, setSelected] = useState<ScheduleEntry | null>(null);
+  const [mode, setMode] = useState<"edit" | "swap" | "cancel">("edit");
+  const [swapTargetId, setSwapTargetId] = useState("");
+  const [cancelReason, setCancelReason] = useState("");
+  const [editSubjectId, setEditSubjectId] = useState("");
+  const [editTeacherId, setEditTeacherId] = useState("");
+  const [editRoomId, setEditRoomId] = useState("");
+
+  // Smart subject filtering based on class allocation + teacher assignment + time-interval availability
+  const { data: availableSubjects = [] } = useQuery({
+    queryKey: ["available-subjects", activeClassId, selected?.dayOfWeek, selected?.timeSlotId, selected?.id],
+    enabled: Boolean(selected && activeClassId),
+    queryFn: () =>
+      apiRequest<AvailableSubject[]>(
+        `/api/schedules/available-subjects?classId=${encodeURIComponent(activeClassId)}&dayOfWeek=${encodeURIComponent(selected!.dayOfWeek)}&timeSlotId=${encodeURIComponent(selected!.timeSlotId)}&excludeScheduleId=${encodeURIComponent(selected!.id)}`,
+      ),
+  });
+
+  const sortedSlots = useMemo(() => {
+    const timeKey = (raw: string) => {
+      const t = raw.includes("T") ? (raw.split("T")[1] ?? raw) : raw;
+      return t.slice(0, 8);
+    };
+    return [...timeSlots].sort((a, b) => {
+      const diff = timeKey(a.startTime).localeCompare(timeKey(b.startTime));
+      return diff !== 0 ? diff : a.periodNumber - b.periodNumber;
+    });
+  }, [timeSlots]);
+
+  const cellMap = useMemo(() => {
+    const map = new Map<string, ScheduleEntry[]>();
+    for (const entry of schedules) {
+      const k = `${entry.dayOfWeek}:${entry.timeSlotId}`;
+      const list = map.get(k) ?? [];
+      list.push(entry);
+      map.set(k, list);
+    }
+    return map;
+  }, [schedules]);
+
+  const openEditor = (entry: ScheduleEntry) => {
+    setSelected(entry);
+    setEditSubjectId(entry.subjectId);
+    setEditTeacherId(entry.teacherId);
+    setEditRoomId(entry.roomId ?? "");
+    setMode("edit");
+    setSwapTargetId("");
+    setCancelReason("");
+  };
+
+  const handleSubjectChange = (newSubjectId: string) => {
+    setEditSubjectId(newSubjectId);
+    // Prefer the teacher explicitly assigned to this subject in the Teacher Assignment
+    // module; otherwise fall back to the first eligible/available teacher.
+    const assigned = assignedTeacherBySubject.get(newSubjectId);
+    if (assigned) {
+      setEditTeacherId(assigned);
+      return;
+    }
+    const match = availableSubjects.find((s) => s.subjectId === newSubjectId);
+    if (match?.recommendedTeacher) {
+      setEditTeacherId(match.recommendedTeacher.id);
+    }
+  };
+
+  // Teacher options: teachers assigned to the selected subject float to the top.
+  const teacherOptions = useMemo(() => {
+    const opts = teachers.map((t) => ({
+      value: t.id,
+      label: t.fullName,
+      hint: `(${t.numericCode ?? t.employeeCode})`,
+    }));
+    const assignedId = assignedTeacherBySubject.get(editSubjectId);
+    if (!assignedId) return opts;
+    const index = opts.findIndex((o) => o.value === assignedId);
+    if (index <= 0) return opts;
+    const [assignedOpt] = opts.splice(index, 1);
+    opts.unshift({ ...assignedOpt!, hint: `${assignedOpt!.hint} · assigned` });
+    return opts;
+  }, [teachers, editSubjectId, assignedTeacherBySubject]);
+
+  const updateMutation = useMutation({
+    mutationFn: (payload: { id: string; subjectId: string; teacherId: string; roomId: string | null }) =>
+      apiRequest(`/api/schedules/${encodeURIComponent(payload.id)}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          subjectId: payload.subjectId,
+          teacherId: payload.teacherId,
+          roomId: payload.roomId,
+        }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["interactive-schedules"] });
+      showToast({ title: "Lecture updated", variant: "success" });
+      setSelected(null);
+    },
+    onError: (err) => showToast({ title: "Update failed", description: String(err), variant: "warning" }),
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      apiRequest(`/api/schedules/${encodeURIComponent(id)}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["interactive-schedules"] });
+      showToast({ title: "Lecture cancelled (history preserved)", variant: "success" });
+      setSelected(null);
+    },
+    onError: (err) => showToast({ title: "Cancel failed", description: String(err), variant: "warning" }),
+  });
+
+  const swapMutation = useMutation({
+    mutationFn: ({ firstScheduleId, secondScheduleId }: { firstScheduleId: string; secondScheduleId: string }) =>
+      apiRequest("/api/schedules/swap", {
+        method: "POST",
+        body: JSON.stringify({ firstScheduleId, secondScheduleId }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["interactive-schedules"] });
+      showToast({ title: "Lectures swapped atomically", variant: "success" });
+      setSelected(null);
+    },
+    onError: (err) => showToast({ title: "Swap failed", description: String(err), variant: "warning" }),
+  });
+
+  const [genOptionsOpen, setGenOptionsOpen] = useState(false);
+  const [genOpts, setGenOpts] = useState({
+    firstPeriodClassTeacher: true,
+    gamesPeriods: true,
+    electiveBaskets: true,
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{
+        engine: string;
+        status: string;
+        createdCount: number;
+        unplacedCount: number;
+        diagnostics: string[];
+      }>("/api/generator/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          preserveLocked: true,
+          replaceExisting: true,
+          ...genOpts,
+        }),
+      }),
+    onSuccess: (res) => {
+      setGenOptionsOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ["interactive-schedules"] });
+      showToast({
+        title: `Generated ${res.createdCount} lectures (${res.status})`,
+        description: `Engine: ${res.engine}. Unplaced: ${res.unplacedCount}.`,
+        variant: res.unplacedCount === 0 ? "success" : "warning",
+      });
+    },
+    onError: (err) => showToast({ title: "Generation failed", description: String(err), variant: "warning" }),
+  });
+
+  const exportCsv = () => {
+    const className = classes.find((c) => c.id === activeClassId)?.name ?? "class";
+    const header = "Class,Day,Period,StartTime,EndTime,Subject,Teacher,Room,Status\n";
+    const body = schedules
+      .map(
+        (s) =>
+          `"${className}","${s.dayOfWeek}","${s.timeSlot?.label ?? ""}","${formatTime(s.timeSlot?.startTime ?? "")}","${formatTime(s.timeSlot?.endTime ?? "")}","${s.subject?.name ?? ""}","${s.teacher?.fullName ?? ""}","${s.room?.roomNumber ?? ""}","${s.status ?? "Published"}"`,
+      )
+      .join("\n");
+    const blob = new Blob([header + body], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `timetable-${className.toLowerCase().replace(/\s+/g, "-")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const formatTime = (val: string) => {
+    const match = val.match(/(\d{2}:\d{2})/);
+    return match ? match[1] : val;
+  };
+
+  const teacherCode = (t?: TeacherOpt): string | null =>
+    t?.alphaCode ?? t?.numericCode ?? null;
+
+  const isLabSubject = (s?: SubjectOpt): boolean =>
+    Boolean(s && (s.category === "Lab" || /lab/i.test(s.name)));
+
+  return (
+    <YatraSathiShell
+      appName="Sudo Timetable"
+      navItems={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: "Interactive Grid", href: "/timetable-grid", active: true },
+        { label: "Subject Allocation", href: "/subject-allocations" },
+        { label: "Teacher Assignment", href: "/teacher-assignments" },
+        { label: "Teachers", href: "/teachers" },
+      ]}
+      toolbarActions={
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <label className="font-semibold text-[#26394B]">Class / Section:</label>
+          <Combobox
+            ariaLabel="Class / Section"
+            className="w-48"
+            options={classes.map((c) => ({
+              value: c.id,
+              label: `${c.name}${c.section ? `-${c.section}` : ""}`,
+            }))}
+            placeholder="Type to search class..."
+            value={activeClassId}
+            onChange={(v) => setSelectedClassId(v)}
+          />
+          <span className="text-[#555F68]">
+            Click any box to edit (smart subject filter + auto teacher), cancel, or atomically swap.
+          </span>
+          <button
+            type="button"
+            disabled={generateMutation.isPending}
+            onClick={() => setGenOptionsOpen(true)}
+            className="ml-auto bg-[#2454D7] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            {generateMutation.isPending ? "Generating..." : "Auto-Generate Timetable"}
+          </button>
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="border border-[#B8C4CC] bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#D9D9D9]"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="border border-[#B8C4CC] bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#D9D9D9]"
+          >
+            Print
+          </button>
+        </div>
+      }
+      footerText={`Interactive Timetable (Mon–Sun) | ${schedules.length} sessions`}
+    >
+      <div className="border border-[#B8C4CC] bg-white">
+        <div className="flex items-center justify-between bg-[#2454D7] px-3 py-1.5 text-xs font-semibold text-white">
+          <span>
+            Weekly Timetable Grid — Monday to Sunday{" "}
+            {(() => {
+              const c = classes.find((x) => x.id === activeClassId);
+              return c ? `${c.name}${c.section ? `-${c.section}` : ""}` : "";
+            })()}
+          </span>
+          <span className="rounded bg-white/20 px-2 py-0.5 text-[10px]">
+            Period 1 = Class Teacher Daily
+          </span>
+        </div>
+
+        {(() => {
+          const activeBaskets = Array.from(
+            new Set(
+              schedules
+                .map((s) => basketBySubject.get(s.subjectId))
+                .filter((v): v is string => Boolean(v)),
+            ),
+          );
+          if (activeBaskets.length === 0) return null;
+          return (
+            <div className="border-b border-purple-200 bg-purple-50 px-3 py-1.5 text-[11px] text-purple-900">
+              <strong>Elective Basket:</strong> {activeBaskets.join(", ")} — cells marked{" "}
+              <span className="rounded bg-purple-700 px-1 text-[9px] font-bold text-white">EL</span>{" "}
+              belong to the shared elective basket.
+            </div>
+          );
+        })()}
+
+        {isLoading ? (
+          <div className="p-6 text-center text-xs text-gray-500">Loading timetable...</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[960px] border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#D9D9D9] text-[#111827]">
+                  <th className="w-28 border border-[#B8C4CC] px-2 py-2 text-left font-semibold">
+                    Period / Time
+                  </th>
+                  {DAYS.map((day) => (
+                    <th key={day} className="border border-[#B8C4CC] px-2 py-2 text-center font-semibold">
+                      {day}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sortedSlots.map((slot) => (
+                  <tr key={slot.id}>
+                    <td className="border border-[#B8C4CC] bg-[#EAF4F6] px-2 py-2 font-medium">
+                      <div className="font-semibold text-[#26394B]">{slot.label}</div>
+                      <div className="text-[10px] text-[#555F68]">
+                        {formatTime(slot.startTime)}–{formatTime(slot.endTime)}
+                      </div>
+                    </td>
+                    {DAYS.map((day) => {
+                      const entries = cellMap.get(`${day}:${slot.id}`) ?? [];
+                      const entry = entries[0];
+                      const isFirst = slot.periodNumber === 1;
+                      const isCancelled = entry?.status === "Cancelled";
+                      const isLab = isLabSubject(entry?.subject);
+                      const tCode = teacherCode(entry?.teacher);
+                      return (
+                        <td key={day} className="border border-[#B8C4CC] p-1 align-top">
+                          {entries.length > 1 ? (
+                            <button
+                              type="button"
+                              onClick={() => openEditor(entry!)}
+                              className="group relative flex w-full flex-col rounded-sm border border-purple-300 bg-purple-50 p-1.5 text-left transition hover:border-[#2454D7] hover:shadow"
+                              style={{ borderLeftWidth: 4, borderLeftColor: "#7E22CE" }}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="font-bold text-purple-900">
+                                  {entries.map((e) => e.subject?.shortCode ?? e.subject?.name).join("/")}
+                                </span>
+                                <span className="rounded bg-purple-700 px-1 text-[9px] font-bold text-white">
+                                  EL
+                                </span>
+                              </div>
+                              <div className="mt-0.5 space-y-0.5">
+                                {entries.map((e) => (
+                                  <div key={e.id} className="text-[10px] leading-tight text-[#374151]">
+                                    <span className="font-semibold">{e.subject?.shortCode}:</span>{" "}
+                                    {e.teacher?.fullName ?? "Teacher"}{" "}
+                                    <span className="text-[#6B7280]">({e.room?.roomNumber ?? "No Room"})</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </button>
+                          ) : entry ? (
+                            <button
+                              type="button"
+                              onClick={() => openEditor(entry)}
+                              className={`group relative flex w-full flex-col rounded-sm border border-[#B8C4CC] p-1.5 text-left transition hover:border-[#2454D7] hover:shadow ${
+                                isCancelled ? "opacity-60 grayscale" : ""
+                              }`}
+                              style={{
+                                backgroundColor: isCancelled
+                                  ? "#FEE2E2"
+                                  : isLab
+                                    ? "#FFF7ED"
+                                    : `${entry.subject?.color ?? "#2563EB"}18`,
+                                borderLeftWidth: 4,
+                                borderLeftColor: isCancelled
+                                  ? "#DC2626"
+                                  : isLab
+                                    ? "#EA580C"
+                                    : entry.subject?.color ?? "#2563EB",
+                              }}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span
+                                  className={`font-semibold text-[#111827] ${isCancelled ? "line-through" : ""}`}
+                                >
+                                  {entry.subject?.name ?? "Subject"}
+                                </span>
+                                <span className="flex items-center gap-0.5">
+                                  {isCancelled && (
+                                    <span className="rounded bg-red-600 px-1 text-[9px] font-bold text-white">
+                                      CNCL
+                                    </span>
+                                  )}
+                                  {isLab && !isCancelled && (
+                                    <span className="rounded bg-orange-600 px-1 text-[9px] font-bold text-white">
+                                      LAB
+                                    </span>
+                                  )}
+                                  {!isCancelled && isFirst && (
+                                    <span className="rounded bg-[#2454D7] px-1 text-[9px] font-bold text-white">
+                                      CT
+                                    </span>
+                                  )}
+                                  {entry.isLocked && <Lock size={10} className="text-amber-600" />}
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-[#374151]">
+                                {entry.teacher?.fullName ?? "Teacher"}
+                                {tCode && (
+                                  <span className="ml-1 rounded bg-[#26394B]/10 px-1 font-mono text-[9px] font-semibold text-[#26394B]">
+                                    {tCode}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="text-[10px] text-[#6B7280]">
+                                {entry.room?.roomNumber ?? "No Room"}
+                              </span>
+                              <Edit3
+                                size={11}
+                                className="absolute right-1 bottom-1 hidden text-[#2454D7] group-hover:block"
+                              />
+                            </button>
+                          ) : (
+                            <div className="flex h-14 items-center justify-center rounded-sm border border-dashed border-[#D1D5DB] text-[10px] text-gray-400">
+                              Free
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Auto-generate options dialog */}
+      {genOptionsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md border border-[#B8C4CC] bg-white shadow-xl">
+            <div className="flex items-center justify-between bg-[#2454D7] px-3 py-2 text-xs font-semibold text-white">
+              <span>Auto-Generate Timetable — Options</span>
+              <button type="button" onClick={() => setGenOptionsOpen(false)} className="hover:opacity-80">
+                <X size={14} />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 text-xs">
+              <p className="text-[#555F68]">
+                Generates the whole school timetable from current allocations and teacher
+                assignments. Locked lectures are preserved; existing unlocked lectures are replaced.
+              </p>
+              {(
+                [
+                  {
+                    key: "firstPeriodClassTeacher" as const,
+                    label: "First lecture is class teacher",
+                    hint: "Give the class teacher the highest priority for the first period every day (attendance duty).",
+                  },
+                  {
+                    key: "gamesPeriods" as const,
+                    label: "Games periods",
+                    hint: "Use each class's configured games day/period (Classes page). Multiple classes may share the same games slot.",
+                  },
+                  {
+                    key: "electiveBaskets" as const,
+                    label: "Elective baskets",
+                    hint: "Place all subjects of an elective basket in the same slot so the class splits into groups across rooms/teachers.",
+                  },
+                ]
+              ).map((opt) => (
+                <label key={opt.key} className="flex cursor-pointer items-start gap-2 rounded border border-[#B8C4CC] p-2.5 hover:bg-[#F1F5F9]">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={genOpts[opt.key]}
+                    onChange={(e) => setGenOpts((prev) => ({ ...prev, [opt.key]: e.target.checked }))}
+                  />
+                  <span>
+                    <span className="block font-semibold text-[#26394B]">{opt.label}</span>
+                    <span className="block text-[10px] text-[#555F68]">{opt.hint}</span>
+                  </span>
+                </label>
+              ))}
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setGenOptionsOpen(false)}
+                  className="border border-[#B8C4CC] bg-white px-3 py-1.5 font-semibold hover:bg-[#F1F5F9]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={generateMutation.isPending}
+                  onClick={() => generateMutation.mutate()}
+                  className="bg-[#2454D7] px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+                >
+                  {generateMutation.isPending ? "Generating..." : "Generate"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Lecture Edit / Swap / Cancel Modal */}
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md border border-[#B8C4CC] bg-[#F8F7C9] shadow-xl">
+            <div className="flex items-center justify-between bg-[#2454D7] px-3 py-2 text-xs font-semibold text-white">
+              <span>
+                {selected.dayOfWeek} · {selected.timeSlot?.label ?? "Period"}
+              </span>
+              <button type="button" onClick={() => setSelected(null)} className="hover:opacity-80">
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="space-y-3 p-3 text-xs">
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => setMode("edit")}
+                  className={`flex-1 border px-2 py-1 font-semibold ${
+                    mode === "edit" ? "border-[#2454D7] bg-[#2454D7] text-white" : "border-[#B8C4CC] bg-white"
+                  }`}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("swap")}
+                  className={`flex flex-1 items-center justify-center gap-1 border px-2 py-1 font-semibold ${
+                    mode === "swap" ? "border-[#2454D7] bg-[#2454D7] text-white" : "border-[#B8C4CC] bg-white"
+                  }`}
+                >
+                  <ArrowLeftRight size={12} /> Swap
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("cancel")}
+                  className={`flex flex-1 items-center justify-center gap-1 border px-2 py-1 font-semibold ${
+                    mode === "cancel" ? "border-red-600 bg-red-600 text-white" : "border-[#B8C4CC] bg-white text-red-700"
+                  }`}
+                >
+                  <Ban size={12} /> Cancel
+                </button>
+              </div>
+
+              {mode === "edit" && (
+                <>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-[#555F68]">
+                      Subject (Filtered by Class Allocation &amp; Teacher Availability)
+                    </label>
+                    <TypeaheadSelect
+                      className="w-full"
+                      placeholder="Search subject…"
+                      value={editSubjectId}
+                      onChange={(e) => handleSubjectChange(e.target.value)}
+                    >
+                      {availableSubjects.length === 0 && (
+                        <option value={selected.subjectId}>
+                          {selected.subject?.name ?? "Current Subject"} (allocate subjects in Subject Allocation)
+                        </option>
+                      )}
+                      {availableSubjects.map((s) => (
+                        <option key={s.subjectId} value={s.subjectId} disabled={!s.available}>
+                          {s.name}
+                          {!s.available ? ` — ${s.unavailableReason}` : s.recommendedTeacher ? ` (${s.recommendedTeacher.fullName})` : ""}
+                        </option>
+                      ))}
+                    </TypeaheadSelect>
+                  </div>
+
+                  <div>
+                    <label className="mb-0.5 block font-medium text-[#555F68]">
+                      Teacher (typed search — teachers assigned to this subject shown first)
+                    </label>
+                    <Combobox
+                      ariaLabel="Teacher"
+                      options={teacherOptions}
+                      placeholder="Type teacher name..."
+                      value={editTeacherId}
+                      onChange={(v) => setEditTeacherId(v)}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-0.5 block font-medium text-[#555F68]">Room</label>
+                    <TypeaheadSelect
+                      className="w-full"
+                      placeholder="No Room"
+                      value={editRoomId}
+                      onChange={(e) => setEditRoomId(e.target.value)}
+                    >
+                      <option value="">No Room</option>
+                      {rooms.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.roomNumber} ({r.roomType ?? "Room"})
+                        </option>
+                      ))}
+                    </TypeaheadSelect>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => setSelected(null)} className="border border-[#B8C4CC] bg-white px-3 py-1">
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      disabled={updateMutation.isPending}
+                      onClick={() =>
+                        updateMutation.mutate({
+                          id: selected.id,
+                          subjectId: editSubjectId,
+                          teacherId: editTeacherId,
+                          roomId: editRoomId || null,
+                        })
+                      }
+                      className="flex items-center gap-1 bg-[#2454D7] px-3 py-1 font-semibold text-white disabled:opacity-50"
+                    >
+                      <Save size={12} /> {updateMutation.isPending ? "Saving..." : "Save Change"}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {mode === "swap" && (
+                <>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-[#555F68]">
+                      Swap atomically with:
+                    </label>
+                    <TypeaheadSelect
+                      className="w-full"
+                      placeholder="-- Choose another slot --"
+                      value={swapTargetId}
+                      onChange={(e) => setSwapTargetId(e.target.value)}
+                    >
+                      <option value="">-- Choose another slot --</option>
+                      {schedules
+                        .filter((s) => s.id !== selected.id && s.status !== "Cancelled")
+                        .map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.dayOfWeek} · {s.timeSlot?.label ?? "Slot"} · {s.subject?.name} ({s.teacher?.fullName})
+                          </option>
+                        ))}
+                    </TypeaheadSelect>
+                  </div>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => setSelected(null)} className="border border-[#B8C4CC] bg-white px-3 py-1">
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!swapTargetId || swapMutation.isPending}
+                      onClick={() =>
+                        swapMutation.mutate({
+                          firstScheduleId: selected.id,
+                          secondScheduleId: swapTargetId,
+                        })
+                      }
+                      className="flex items-center gap-1 bg-[#2454D7] px-3 py-1 font-semibold text-white disabled:opacity-50"
+                    >
+                      <ArrowLeftRight size={12} /> {swapMutation.isPending ? "Swapping..." : "Confirm Swap"}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {mode === "cancel" && (
+                <>
+                  <p className="text-[#555F68]">
+                    Cancelling preserves the lecture record and records the reason in audit history.
+                  </p>
+                  <div>
+                    <label className="mb-0.5 block font-medium text-[#555F68]">Cancellation Reason *</label>
+                    <input
+                      type="text"
+                      value={cancelReason}
+                      onChange={(e) => setCancelReason(e.target.value)}
+                      placeholder="e.g. Assembly extended, teacher on duty..."
+                      className="w-full border border-[#B8C4CC] bg-white px-2 py-1.5"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => setSelected(null)} className="border border-[#B8C4CC] bg-white px-3 py-1">
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!cancelReason.trim() || cancelMutation.isPending}
+                      onClick={() => cancelMutation.mutate({ id: selected.id, reason: cancelReason.trim() })}
+                      className="flex items-center gap-1 bg-red-600 px-3 py-1 font-semibold text-white disabled:opacity-50"
+                    >
+                      <Ban size={12} /> {cancelMutation.isPending ? "Cancelling..." : "Cancel Lecture"}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </YatraSathiShell>
+  );
+}

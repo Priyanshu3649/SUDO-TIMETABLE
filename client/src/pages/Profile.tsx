@@ -1,0 +1,447 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { KeyRound, Mail, Pencil, Shield, UserCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { apiRequest } from "@/lib/api";
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { changePasswordRequest, updateProfileRequest } from "@/features/auth/auth-api";
+import type { AuthUser } from "@/features/auth/auth-types";
+import { useAuth } from "@/features/auth/auth-context";
+import { useCurrentUser } from "@/features/auth/auth-hooks";
+import { useSchool } from "@/features/schools/school-context";
+import { formatWorkspaceRole } from "@/features/schools/workspace-role";
+
+export const ProfilePage = () => {
+  const auth = useAuth();
+  const currentUser = useCurrentUser();
+  const { activeWorkspaceRole } = useSchool();
+  const user = currentUser.data ?? auth.user;
+
+  return (
+    <div className="space-y-6">
+      <section className="space-y-2">
+        <h1 className="text-2xl font-semibold tracking-normal">Profile</h1>
+        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+          Account identity and role information for the current session.
+        </p>
+      </section>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-4">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-muted">
+              <UserCircle aria-hidden="true" size={28} />
+            </span>
+            <div className="min-w-0">
+              {currentUser.isLoading && !user ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-3 w-52" />
+                </div>
+              ) : (
+                <>
+                  <CardTitle>{user?.teacher?.fullName ?? user?.email}</CardTitle>
+                  <CardDescription>
+                    {user?.teacher?.department ?? "Account"}
+                  </CardDescription>
+                </>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-border bg-background p-4">
+              <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+                <Mail aria-hidden="true" size={16} />
+                Email
+              </div>
+              <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
+            </div>
+            <div className="rounded-xl border border-border bg-background p-4">
+              <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+                <Shield aria-hidden="true" size={16} />
+                Role
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {formatWorkspaceRole(activeWorkspaceRole)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-background p-4">
+              <p className="text-sm font-medium">Status</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {user?.isActive ? "Active" : "Inactive"}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {user ? (
+        <EditProfileCard
+          user={user}
+          onSaved={() => {
+            void currentUser.refetch();
+          }}
+        />
+      ) : null}
+
+      <ChangePasswordCard />
+
+      <SecurityAndMfaCard />
+    </div>
+  );
+};
+
+function EditProfileCard({ user, onSaved }: { user: AuthUser; onSaved: () => void }) {
+  const { showToast } = useToast();
+  const [name, setName] = useState(user.teacher?.fullName ?? user.name ?? "");
+  const [email, setEmail] = useState(user.email ?? "");
+  const [phone, setPhone] = useState(user.phone ?? "");
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    setName(user.teacher?.fullName ?? user.name ?? "");
+    setEmail(user.email ?? "");
+    setPhone(user.phone ?? "");
+  }, [user.email, user.name, user.phone, user.teacher?.fullName]);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      showToast({ title: "Name is required", variant: "warning" });
+      return;
+    }
+    if (!email.trim()) {
+      showToast({ title: "Email is required", variant: "warning" });
+      return;
+    }
+    setPending(true);
+    try {
+      await updateProfileRequest({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim() || null,
+      });
+      showToast({ title: "Profile updated", variant: "success" });
+      onSaved();
+    } catch (error) {
+      showToast({
+        title: "Failed to update profile",
+        description: error instanceof Error ? error.message : "Could not save profile changes",
+        variant: "error",
+      });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Pencil size={18} className="text-muted-foreground" />
+          <CardTitle className="text-base">Edit profile</CardTitle>
+        </div>
+        <CardDescription>
+          Update your display name, email address, and phone number.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="grid max-w-md gap-4" onSubmit={(e) => void submit(e)}>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground" htmlFor="profile-name">
+              Full name
+            </label>
+            <Input
+              id="profile-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your full name"
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground" htmlFor="profile-email">
+              Email / username
+            </label>
+            <Input
+              id="profile-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@school.edu"
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground" htmlFor="profile-phone">
+              Phone number
+            </label>
+            <Input
+              id="profile-phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+91 9876543210"
+            />
+          </div>
+          <div>
+            <Button disabled={pending} type="submit">
+              {pending ? "Saving…" : "Save changes"}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ChangePasswordCard() {
+  const { showToast } = useToast();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pending, setPending] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      showToast({ title: "New password must be at least 8 characters", variant: "warning" });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showToast({ title: "New passwords do not match", variant: "warning" });
+      return;
+    }
+    setPending(true);
+    try {
+      const res = await changePasswordRequest(currentPassword, newPassword);
+      showToast({ title: "Password updated", description: res.message, variant: "success" });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      showToast({ title: "Password not changed", description: String(err), variant: "warning" });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <KeyRound aria-hidden="true" size={18} />
+          Change Password
+        </CardTitle>
+        <CardDescription>
+          Update your account password. You will be signed out on other devices.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="grid max-w-md gap-3" onSubmit={submit}>
+          <label className="space-y-1 text-sm font-medium">
+            Current password
+            <Input
+              autoComplete="current-password"
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              required
+              type="password"
+              value={currentPassword}
+            />
+          </label>
+          <label className="space-y-1 text-sm font-medium">
+            New password
+            <Input
+              autoComplete="new-password"
+              minLength={8}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+              type="password"
+              value={newPassword}
+            />
+          </label>
+          <label className="space-y-1 text-sm font-medium">
+            Confirm new password
+            <Input
+              autoComplete="new-password"
+              minLength={8}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              type="password"
+              value={confirmPassword}
+            />
+          </label>
+          <div>
+            <Button disabled={pending} type="submit">
+              {pending ? "Updating..." : "Update password"}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SecurityAndMfaCard() {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const [mfaSecret, setMfaSecret] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [locale, setLocale] = useState("en");
+
+  const { data: mfaStatus } = useQuery({
+    queryKey: ["mfa-status"],
+    queryFn: () => apiRequest<{ mfaEnabled: boolean; preferredLocale: string }>("/api/auth/mfa/status"),
+  });
+  const { data: sessions = [] } = useQuery({
+    queryKey: ["auth-sessions"],
+    queryFn: () => apiRequest<Array<{ id: string; createdAt: string; expiresAt: string }>>("/api/auth/sessions"),
+  });
+  const { data: loginLogs = [] } = useQuery({
+    queryKey: ["login-activity"],
+    queryFn: () => apiRequest<Array<{ id: string; email: string; ipAddress?: string | null; status: string; createdAt: string }>>("/api/auth/login-activity"),
+  });
+
+  useEffect(() => {
+    if (mfaStatus?.preferredLocale) setLocale(mfaStatus.preferredLocale);
+  }, [mfaStatus?.preferredLocale]);
+
+  const startMfaSetup = async () => {
+    const res = await apiRequest<{ secret: string; otpauthUrl: string }>("/api/auth/mfa/setup", { method: "POST" });
+    setMfaSecret(res.secret);
+  };
+  const verifyMfa = async () => {
+    await apiRequest("/api/auth/mfa/enable", { method: "POST", body: JSON.stringify({ code: mfaCode }) });
+    setMfaSecret(null);
+    setMfaCode("");
+    void queryClient.invalidateQueries({ queryKey: ["mfa-status"] });
+    showToast({ title: "Two-factor authentication enabled", variant: "success" });
+  };
+  const disableMfa = async () => {
+    await apiRequest("/api/auth/mfa/disable", { method: "POST" });
+    void queryClient.invalidateQueries({ queryKey: ["mfa-status"] });
+    showToast({ title: "Two-factor authentication disabled", variant: "success" });
+  };
+  const revokeSession = async (id: string) => {
+    await apiRequest(`/api/auth/sessions/${id}`, { method: "DELETE" });
+    void queryClient.invalidateQueries({ queryKey: ["auth-sessions"] });
+    showToast({ title: "Session revoked", variant: "success" });
+  };
+  const saveLocale = async (nextLocale: string) => {
+    setLocale(nextLocale);
+    await apiRequest("/api/auth/me", { method: "PATCH", body: JSON.stringify({ preferredLocale: nextLocale }) });
+    showToast({ title: "Language preference saved", variant: "success" });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Shield size={18} className="text-muted-foreground" />
+          <CardTitle className="text-base">Security, MFA &amp; Sessions</CardTitle>
+        </div>
+        <CardDescription>
+          Configure two-factor authentication, preferred language, active sessions, and recent login activity.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-medium">Two-Factor Authentication (TOTP)</p>
+            <p className="text-xs text-muted-foreground">
+              Status: {mfaStatus?.mfaEnabled ? "Enabled" : "Not enabled"}
+            </p>
+          </div>
+          {mfaStatus?.mfaEnabled ? (
+            <Button variant="secondary" type="button" onClick={() => void disableMfa()}>
+              Disable MFA
+            </Button>
+          ) : (
+            <Button variant="secondary" type="button" onClick={() => void startMfaSetup()}>
+              Setup MFA
+            </Button>
+          )}
+        </div>
+
+        {mfaSecret && (
+          <div className="space-y-2 rounded border border-border bg-muted/40 p-3 text-xs">
+            <p>Add this TOTP secret to your authenticator app: <code className="font-mono font-bold">{mfaSecret}</code></p>
+            <div className="flex gap-2">
+              <Input
+                placeholder="Enter 6-digit code"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                maxLength={6}
+                className="max-w-[160px]"
+              />
+              <Button type="button" onClick={() => void verifyMfa()}>Verify &amp; Enable</Button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center gap-3">
+          <label className="text-xs font-medium text-muted-foreground" htmlFor="profile-locale">
+            Language / Locale
+          </label>
+          <select
+            id="profile-locale"
+            value={locale}
+            onChange={(e) => void saveLocale(e.target.value)}
+            className="rounded border border-input bg-background px-2 py-1 text-xs"
+          >
+            <option value="en">English (en)</option>
+            <option value="hi">Hindi (hi)</option>
+            <option value="as">Assamese (as)</option>
+          </select>
+        </div>
+
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
+            Active Sessions ({sessions.length})
+          </p>
+          <div className="space-y-1 text-xs">
+            {sessions.slice(0, 5).map((s) => (
+              <div key={s.id} className="flex items-center justify-between rounded border border-border px-2 py-1">
+                <span>Issued {new Date(s.createdAt).toLocaleString()}</span>
+                <button
+                  type="button"
+                  onClick={() => void revokeSession(s.id)}
+                  className="text-red-600 hover:underline"
+                >
+                  Revoke
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
+            Recent Login Activity ({loginLogs.length})
+          </p>
+          <div className="space-y-1 text-xs">
+            {loginLogs.slice(0, 5).map((l) => (
+              <div key={l.id} className="flex items-center justify-between rounded border border-border px-2 py-1">
+                <span>{l.status} · {l.email}</span>
+                <span className="text-muted-foreground">{new Date(l.createdAt).toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

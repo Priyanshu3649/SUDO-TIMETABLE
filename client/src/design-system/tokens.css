@@ -1,0 +1,14 @@
+:root {
+  /* YatraSathi ERP Design Tokens */
+  --ys-nav-bg: #EAF4F6;
+  --ys-toolbar-dark: #26394B;
+  --ys-section-header: #2454D7;
+  --ys-form-bg: #F8F7C9;
+  --ys-grid-header: #D9D9D9;
+  --ys-workspace-bg: #C9DFEF;
+  --ys-footer-bg: #555F68;
+  --ys-input-bg: #FFFFFF;
+  --ys-border: #B8C4CC;
+  --ys-text-primary: #111827;
+  --ys-text-muted: #4B5563;
+}
