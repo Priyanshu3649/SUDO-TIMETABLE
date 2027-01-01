@@ -1,137 +1,107 @@
-# School Scheduler
+# SUDO TIMETABLE
 
-Production-ready foundation for a School Timetable Management System. The app now includes the core database layer, backend authentication, frontend session management, and direct timetable CRUD for published schedules.
+**AI-Powered Intelligent School Timetabling & Academic Operations Platform**  
+Copyright © Priyanshu Pandey
 
-## Stack
+---
 
-- React 19, Vite, TypeScript, TailwindCSS v4, shadcn-style UI primitives
-- TanStack Query, React Router, React Hook Form, Zod
-- Express, TypeScript, Passport.js, JWT authentication, Socket.IO
-- Prisma ORM with PostgreSQL schema, migrations, seed data, and schedule CRUD APIs
-- pnpm workspace, ESLint, Prettier, Husky, lint-staged
-- PM2, Nginx, Cloudflare deployment path
+## Key Capabilities
+
+- **Multi-Tenant School Management**: Isolated school workspaces, academic years, departments, classes, sections, subjects, teachers, and rooms.
+- **Automatic Timetable Generation**: Python **OR-Tools CP-SAT** optimization service (`solver/`) with a built-in TypeScript constraint scheduler fallback:
+  - Zero teacher/class/room clashes.
+  - First-period class teacher daily pinning.
+  - Consecutive 2-period blocks for Labs & Games (Games restricted to Wednesday & Saturday).
+  - Grade-wide simultaneous **Elective Baskets** (e.g., Class 11 & 12 `PE/CS/PSY` displayed with all 3 teachers and 3 rooms).
+  - **Zero-Vacancy Policy** with intelligent fallback and explicit empty-slot diagnostics.
+- **Interactive Timetable & Views**:
+  - **By Class**, **All Classes** (scrollable multi-class view), and **By Teacher** views.
+  - **A4 Landscape PDF Export** (days as rows, periods as columns) and **CSV Export**.
+  - **Interactive Timetable Grid** for clicking to edit, swap, cancel, or lock lectures.
+- **Operations & Governance**:
+  - Teacher absences & ranked substitution assignment.
+  - Minimum-Disruption Timetable Repair, AI Quality Audit, Stability Analytics & Planning Forecast.
+  - Configurable Constraint Registry, Peer Swaps & Draft Collaboration Comments.
+  - Exam Timetable & Break Supervision Duty Allocation.
+  - Dynamic per-user RBAC matrix, Student & Parent Portals, and Bulk Excel/CSV Data Import.
+- **AI Administrative Assistant**: Self-hosted **Ollama** integration with authenticated, tenant-scoped tool calling & what-if scenario simulation.
+- **Keyboard-First & Security Hardened**:
+  - Global Command Palette (`Ctrl+K` / `Cmd+K` / `/`), `g` navigation chords, and `?` shortcut help.
+  - TOTP Two-Factor Authentication (MFA), active session revocation, login activity logs, Helmet headers, global rate limiting, and prototype-pollution input sanitization.
+
+---
+
+## Tech Stack
+
+- **Frontend**: React 19, Vite, TypeScript, TailwindCSS v4, TanStack Query, React Router, PWA
+- **Backend**: Node.js 20+, Express, TypeScript, Prisma ORM, Socket.IO, Zod, Argon2id, JWT
+- **Database**: MySQL 8
+- **Optimization Service**: Python + FastAPI + Google OR-Tools CP-SAT (`solver/`)
+- **Self-Hosted AI**: Ollama (e.g. `qwen3:8b`)
+
+---
 
 ## Requirements
 
 - Node.js 20+
 - pnpm 9+
-- PostgreSQL 15+
+- MySQL 8+
+- Python 3.11+ (optional, for the OR-Tools CP-SAT solver)
 
-Enable pnpm with Corepack:
-
-```bash
-corepack enable
-corepack prepare pnpm@9.15.4 --activate
-```
+---
 
 ## Local Development
 
 ```bash
+# 1. Install dependencies
 pnpm install
+
+# 2. Configure environment files (never commit .env files)
+cp client/.env.example client/.env
+cp server/.env.example server/.env
+
+# 3. Push Prisma schema to MySQL
+cd server && npx prisma db push && npx prisma generate && cd ..
+
+# 4. Run frontend & backend
 pnpm dev
 ```
 
-The frontend runs at `http://localhost:5173`.
-The API runs at `http://localhost:4000`.
+- Frontend: `http://localhost:5174`
+- Backend API: `http://localhost:5004`
 
-Environment files:
-
-```bash
-cp client/.env.example client/.env
-cp server/.env.example server/.env
-```
-
-The server includes safe development defaults. Database-backed routes require PostgreSQL and migrated schema.
-
-For LAN testing or production, configure all credentialed frontend origins in
-`server/.env`:
+Optional Python OR-Tools Solver:
 
 ```bash
-CLIENT_ORIGINS=http://localhost:5173,http://192.168.29.56:5173,https://schedule.rikon-karmakar.quest
+cd solver
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --port 8001
 ```
 
-## Production
-
-```bash
-pnpm install
-pnpm build
-pm2 start ecosystem.config.js
-```
-
-See [deployment.md](./deployment.md) for the Ubuntu VPS setup with PM2, Nginx, and Cloudflare.
+---
 
 ## Scripts
 
 ```bash
-pnpm dev          # run shared watch, API, and Vite
-pnpm build        # build shared, API, and frontend
-pnpm typecheck    # strict TypeScript checks
-pnpm test         # backend tests
-pnpm lint         # ESLint
-pnpm format       # Prettier write
+pnpm dev        # Start shared, API server, and Vite frontend
+pnpm build      # Build all workspaces
+pnpm typecheck  # TypeScript check across workspaces
+pnpm test       # Run server & client Vitest suites
 ```
 
-## Workspace
+---
 
-```text
-school-scheduler/
-├── client/
-├── server/
-├── shared/
-├── docs/
-├── .github/workflows/
-├── ecosystem.config.js
-├── nginx.conf
-├── package.json
-└── pnpm-workspace.yaml
-```
+## Documentation
 
-## Backend Modules
+- [User Manual (Markdown)](./docs/USER_MANUAL.md)
+- [User Manual (PDF)](./Sudo%20Timetable%20%E2%80%94%20User%20Manual.pdf)
+- [Official Product Requirements](./Official%20Product%20Requirement.md)
 
-- auth
-- users
-- teachers
-- classes
-- rooms
-- subjects
-- schedules
-- timeslots
-- notifications
-- analytics
-- generator
-- audit
-- reports
+---
 
-Authentication is fully implemented for email/password, Google ID tokens, JWT access tokens, refresh token rotation, logout, and role middleware.
+## Contact
 
-## Prisma
-
-Prisma models, migrations, and seed data live in `server/prisma`.
-
-```bash
-cp server/.env.example server/.env
-pnpm --filter @school-scheduler/server prisma:generate
-pnpm --filter @school-scheduler/server prisma:deploy
-pnpm --filter @school-scheduler/server prisma:seed
-```
-
-Core resource endpoints:
-
-- `GET /api/users`
-- `GET /api/teachers`
-- `GET /api/classes`
-- `GET /api/rooms`
-- `GET /api/subjects`
-- `GET /api/timeslots`
-- `GET /api/schedules`
-- `GET /api/schedules/:id`
-- `POST /api/schedules`
-- `PUT /api/schedules/:id`
-- `DELETE /api/schedules/:id`
-
-See [docs/database.md](./docs/database.md) for the ER diagram, relationship notes, and index strategy.
-See [docs/api.md](./docs/api.md) and [docs/scheduling.md](./docs/scheduling.md) for the timetable CRUD API and frontend scheduling architecture.
-
-## No Containers
-
-This project intentionally does not include Dockerfiles or Docker Compose configuration. It is designed for a small VPS running Node.js directly behind Nginx and Cloudflare.
+- **Maintainer:** Priyanshu Pandey
+- **Email:** pandeypriyanshu53@gmail.com
+- **Phone:** +91 9313686893
