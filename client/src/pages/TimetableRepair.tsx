@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, ShieldCheck, Wrench } from "lucide-react";
+import { Activity, CheckCircle2, ShieldCheck, Wrench, XCircle } from "lucide-react";
 import { useState } from "react";
 
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
@@ -48,6 +48,23 @@ export function TimetableRepairPage() {
     queryKey: ["academic-forecast"],
     queryFn: () => apiRequest<{ trackedSubjects: number; laggingCount: number; recommendedExtraLectures: number }>("/api/analytics/forecast"),
   });
+  const { data: verification, refetch: refetchVerify } = useQuery({
+    queryKey: ["generator-verify"],
+    queryFn: () =>
+      apiRequest<{
+        overallPass: boolean;
+        hardFailures: number;
+        checks: Array<{ code: string; label: string; isHard: boolean; passed: boolean; detail: string }>;
+        metrics: {
+          totalSchedules: number;
+          zeroLoadTeachers: number;
+          minTeacherLoad: number;
+          medianTeacherLoad: number;
+          maxTeacherLoad: number;
+          morningCorePct: number;
+        };
+      }>("/api/generator/verify"),
+  });
 
   const repairMutation = useMutation({
     mutationFn: (applyChanges: boolean) =>
@@ -67,8 +84,66 @@ export function TimetableRepairPage() {
   });
 
   return (
-    <YatraSathiShell footerText="Minimum-Disruption Repair & Quality Auditor">
+    <YatraSathiShell footerText="Minimum-Disruption Repair, Constraint Verification & Quality Auditor">
       <div className="space-y-3">
+        <div className="border border-[#B8C4CC] bg-white p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-1.5 font-semibold text-[#111827]">
+                <ShieldCheck size={14} className="text-[#2454D7]" /> Timetable Constraint Verification Certificate
+              </h2>
+              <p className="text-[11px] text-[#555F68]">
+                Independently verifies the published MySQL timetable against every hard constraint, soft rule, and workload balance metric.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {verification && (
+                <span
+                  className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                    verification.overallPass ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {verification.overallPass ? "ALL CHECKS PASSED" : `${verification.hardFailures} HARD FAILURE(S)`}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => void refetchVerify()}
+                className="border border-[#2454D7] bg-white px-2.5 py-1 font-semibold text-[#2454D7] hover:bg-[#EAF4F6]"
+              >
+                Re-verify
+              </button>
+            </div>
+          </div>
+          {verification && (
+            <div className="mt-3 space-y-2">
+              <div className="grid gap-2 sm:grid-cols-3">
+                {verification.checks.map((c) => (
+                  <div key={c.code} className="flex items-start gap-2 rounded border border-[#D9D9D9] bg-[#F8FAFC] p-2">
+                    {c.passed ? (
+                      <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-green-600" />
+                    ) : (
+                      <XCircle size={14} className="mt-0.5 shrink-0 text-red-600" />
+                    )}
+                    <div>
+                      <div className="font-semibold text-[#111827]">{c.label}</div>
+                      <div className="text-[10px] text-[#555F68]">
+                        {c.isHard ? "Hard" : "Soft"} · {c.detail}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-4 border-t border-[#E2E8F0] pt-2 text-[11px] text-[#374151]">
+                <span>Total Lectures: <b>{verification.metrics.totalSchedules}</b></span>
+                <span>Zero-Load Teachers: <b>{verification.metrics.zeroLoadTeachers}</b></span>
+                <span>Teacher Load (Min/Med/Max): <b>{verification.metrics.minTeacherLoad} / {verification.metrics.medianTeacherLoad} / {verification.metrics.maxTeacherLoad}</b></span>
+                <span>Morning Core Subjects: <b>{verification.metrics.morningCorePct}%</b></span>
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="grid gap-3 md:grid-cols-3">
           <div className="border border-[#B8C4CC] bg-white p-3 text-xs">
             <div className="mb-1 flex items-center gap-1.5 font-semibold text-[#2454D7]">

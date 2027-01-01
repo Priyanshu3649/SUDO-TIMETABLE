@@ -63,6 +63,8 @@ aiRouter.post("/chat", async (request, response, next) => {
     const result = await aiOrchestrator.chat({
       message: body.message,
       conversationId: body.conversationId,
+      language: body.language,
+      voiceMode: body.voiceMode,
       userId: request.auth.userId,
       role: request.auth.role,
       scope,

@@ -18,6 +18,8 @@ import {
 export const aiChatSchema = z.object({
   message: z.string().trim().min(1, "Message is required").max(2000),
   conversationId: z.string().trim().min(1).max(120).optional(),
+  language: z.string().trim().max(24).optional(),
+  voiceMode: z.boolean().optional(),
 });
 
 export interface ConversationMessage {
@@ -153,12 +155,16 @@ export const aiOrchestrator = {
   chat: async ({
     message,
     conversationId,
+    language,
+    voiceMode,
     userId,
     role,
     scope,
   }: {
     message: string;
     conversationId?: string;
+    language?: string;
+    voiceMode?: boolean;
     userId: string;
     role: string;
     scope: SchoolScope;
@@ -197,6 +203,12 @@ export const aiOrchestrator = {
       "5. If the user asks for data outside their role or permission scope, reply: \"You do not have permission to access this information.\"",
       "6. If the user asks unrelated general internet trivia, politely explain that you only answer questions about SUDO Timetable data.",
       "7. Format lists and timetables cleanly in Markdown.",
+      language && language !== "auto"
+        ? `8. LANGUAGE REQUIREMENT: Reply strictly in the language/locale "${language}".`
+        : "8. LANGUAGE REQUIREMENT: Detect the language of the user's message (e.g. English, Hindi, Hinglish, Assamese, Bengali, Tamil, etc.) and reply in that EXACT same language.",
+      ...(voiceMode
+        ? ["9. VOICE MODE: Keep the reply concise, natural, and conversational for spoken audio (avoid raw UUIDs or wide tables)."]
+        : []),
     ].join("\n");
 
     const historyMessages: AiChatMessage[] = conv.messages
@@ -284,11 +296,23 @@ export const aiOrchestrator = {
     }
     conv.updatedAt = now;
 
+    const hasDevanagari = /[\u0900-\u097F]/.test(finalText);
+    const hasBengaliAssamese = /[\u0980-\u09FF]/.test(finalText);
+    const detectedLanguage =
+      language && language !== "auto"
+        ? language
+        : hasDevanagari
+          ? "hi-IN"
+          : hasBengaliAssamese
+            ? "bn-IN"
+            : "en-IN";
+
     return {
       answer: finalText,
       conversationId: conv.id,
       provider: provider.name,
       model: usedModel,
+      detectedLanguage,
       sources,
     };
   },
