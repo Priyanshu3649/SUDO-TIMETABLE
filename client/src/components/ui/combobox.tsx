@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 
 export interface ComboboxOption {
@@ -26,7 +27,7 @@ interface ComboboxProps {
 }
 
 const DEFAULT_INPUT_CLASS =
-  "h-8 w-full border border-[#B8C4CC] bg-white px-2 text-xs disabled:bg-[#E5E7EB] focus:outline-none focus:border-[#2454D7]";
+  "h-8 w-full border border-[#B8C4CC] bg-white pl-2 pr-6 text-xs disabled:bg-[#E5E7EB] focus:outline-none focus:border-[#2454D7]";
 
 /**
  * Typable single-select with a filtered dropdown of related results.
@@ -107,6 +108,11 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
           setQuery("");
           setOpen(true);
         }}
+      />
+      <ChevronDown
+        size={12}
+        aria-hidden="true"
+        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#555F68]"
       />
       {open && (
         <div className="absolute z-50 mt-0.5 max-h-56 w-full overflow-y-auto border border-[#B8C4CC] bg-white shadow-lg">

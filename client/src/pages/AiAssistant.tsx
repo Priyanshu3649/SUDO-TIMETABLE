@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Database, Mic, MicOff, Phone, PhoneOff, Plus, Send, Trash2, Volume2, VolumeX } from "lucide-react";
+import { Bot, Mic, MicOff, Phone, PhoneOff, Plus, Send, Trash2, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
@@ -480,18 +480,6 @@ export function AiAssistantPage() {
                   }`}
                 >
                   {m.content}
-                  {m.sources && m.sources.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1 border-t border-[#E2E8F0] pt-1.5">
-                      {m.sources.map((src, idx) => (
-                        <span
-                          key={idx}
-                          className="inline-flex items-center gap-1 rounded bg-[#EAF4F6] px-1.5 py-0.5 text-[10px] text-[#26394B]"
-                        >
-                          <Database size={10} /> {src.description}
-                        </span>
-                      ))}
-                    </div>
-                  )}
                 </div>
               </div>
             ))

@@ -32,28 +32,53 @@ const BLOCK_TYPE_COLORS: Record<string, string> = {
 function TimeBlockRow({ block, onDelete }: { block: BellTimeBlock; onDelete: (id: string) => void }) {
   const colorClass = BLOCK_TYPE_COLORS[block.blockType] ?? BLOCK_TYPE_COLORS["Custom"]!;
   return (
-    <div className="flex items-center gap-3 border-b border-[#D9D9D9] px-3 py-2 hover:bg-[#EAF4F6]/50">
-      <span className="w-8 text-center text-xs font-mono text-[#555F68]">{block.sortOrder + 1}</span>
-      <span className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${colorClass}`}>
-        {block.blockType}
-      </span>
-      <span className="flex-1 text-sm font-medium text-[#111827]">{block.label}</span>
-      {block.periodNumber && (
-        <span className="text-xs text-[#555F68]">P{block.periodNumber}</span>
-      )}
-      <span className="font-mono text-xs text-[#555F68]">
+    <tr className="border-b border-[#D9D9D9] hover:bg-[#EAF4F6]/60 odd:bg-white even:bg-[#F9FBFD]">
+      <td className="w-10 border-r border-[#D9D9D9] px-2 py-1.5 text-center font-mono text-xs text-[#555F68]">
+        {block.sortOrder + 1}
+      </td>
+      <td className="w-28 border-r border-[#D9D9D9] px-2 py-1.5 text-left">
+        <span className={`inline-block w-22 rounded border px-1.5 py-0.5 text-center text-[10px] font-semibold ${colorClass}`}>
+          {block.blockType}
+        </span>
+      </td>
+      <td className="border-r border-[#D9D9D9] px-3 py-1.5 text-left text-xs font-semibold text-[#111827]">
+        {block.label}
+      </td>
+      <td className="w-16 border-r border-[#D9D9D9] px-2 py-1.5 text-center font-mono text-xs text-[#26394B]">
+        {block.periodNumber ? `P${block.periodNumber}` : "—"}
+      </td>
+      <td className="w-32 border-r border-[#D9D9D9] px-2 py-1.5 text-left font-mono text-xs text-[#374151]">
         {block.startTime} – {block.endTime}
-      </span>
-      <span className="text-xs text-[#555F68]">{block.durationMinutes}m</span>
-      <button
-        className="ml-2 rounded p-1 text-red-500 hover:bg-red-50"
-        onClick={() => onDelete(block.id)}
-        title="Delete time block"
-        type="button"
-      >
-        <Trash2 size={13} />
-      </button>
-    </div>
+      </td>
+      <td className="w-20 border-r border-[#D9D9D9] px-2 py-1.5 text-right font-mono text-xs text-[#555F68]">
+        {block.durationMinutes} min
+      </td>
+      <td className="w-24 border-r border-[#D9D9D9] px-2 py-1.5 text-center text-[10px]">
+        {block.isBreak ? (
+          <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800">
+            Break
+          </span>
+        ) : block.isSchedulable ? (
+          <span className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800">
+            Teaching
+          </span>
+        ) : (
+          <span className="rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">
+            Fixed
+          </span>
+        )}
+      </td>
+      <td className="w-14 px-2 py-1.5 text-center">
+        <button
+          className="rounded p-1 text-red-500 hover:bg-red-50"
+          onClick={() => onDelete(block.id)}
+          title="Delete time block"
+          type="button"
+        >
+          <Trash2 size={13} />
+        </button>
+      </td>
+    </tr>
   );
 }
 
@@ -293,14 +318,33 @@ function ScheduleCard({
               </button>
             </span>
           </div>
-          {schedule.timeBlocks.length === 0 && (
-            <div className="px-3 py-4 text-center text-sm text-[#555F68]">
-              No time blocks configured. Click "Add Block" to start building this schedule.
+          {schedule.timeBlocks.length === 0 ? (
+            <div className="px-3 py-4 text-center text-xs text-[#555F68]">
+              No time blocks configured. Click &quot;Sync from Timetable Slots&quot; or &quot;Add Block&quot; to build this schedule.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[#D9D9D9] border-b border-[#B8C4CC] text-[10px] font-bold uppercase tracking-wider text-[#26394B]">
+                    <th className="w-10 border-r border-[#B8C4CC] px-2 py-1.5 text-center">#</th>
+                    <th className="w-28 border-r border-[#B8C4CC] px-2 py-1.5 text-left">Type</th>
+                    <th className="border-r border-[#B8C4CC] px-3 py-1.5 text-left">Block Label</th>
+                    <th className="w-16 border-r border-[#B8C4CC] px-2 py-1.5 text-center">Period</th>
+                    <th className="w-32 border-r border-[#B8C4CC] px-2 py-1.5 text-left">Timing</th>
+                    <th className="w-20 border-r border-[#B8C4CC] px-2 py-1.5 text-right">Duration</th>
+                    <th className="w-24 border-r border-[#B8C4CC] px-2 py-1.5 text-center">Mode</th>
+                    <th className="w-14 px-2 py-1.5 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {schedule.timeBlocks.map((block) => (
+                    <TimeBlockRow key={block.id} block={block} onDelete={handleDeleteBlock} />
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
-          {schedule.timeBlocks.map((block) => (
-            <TimeBlockRow key={block.id} block={block} onDelete={handleDeleteBlock} />
-          ))}
           {addingBlock && (
             <AddTimeBlockForm
               bellScheduleId={schedule.id}
@@ -383,11 +427,45 @@ export const BellSchedulesPage = () => {
     >
       <div className="space-y-3">
         {/* Section header */}
-        <div className="bg-[#2454D7] px-3 py-1.5">
+        <div className="flex items-center justify-between bg-[#2454D7] px-3 py-1.5">
           <h2 className="text-xs font-semibold uppercase tracking-widest text-white">
             Bell Schedule Configuration
           </h2>
+          <span className="text-[11px] text-blue-100">
+            Define Regular, Summer, Winter, Half-Day &amp; Exam Day timings
+          </span>
         </div>
+
+        {/* Vintage summary strip */}
+        {schedules && schedules.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+            <div className="border border-[#B8C4CC] bg-white px-3 py-2">
+              <div className="text-[10px] font-semibold uppercase text-[#555F68]">Total Schedules</div>
+              <div className="text-base font-bold text-[#111827]">{schedules.length}</div>
+            </div>
+            <div className="border border-[#B8C4CC] bg-white px-3 py-2">
+              <div className="text-[10px] font-semibold uppercase text-[#555F68]">Active Schedules</div>
+              <div className="text-base font-bold text-emerald-700">
+                {schedules.filter((s) => s.isActive).length}
+              </div>
+            </div>
+            <div className="border border-[#B8C4CC] bg-white px-3 py-2">
+              <div className="text-[10px] font-semibold uppercase text-[#555F68]">Total Time Blocks</div>
+              <div className="text-base font-bold text-[#2454D7]">
+                {schedules.reduce((sum, s) => sum + s.timeBlocks.length, 0)}
+              </div>
+            </div>
+            <div className="border border-[#B8C4CC] bg-white px-3 py-2">
+              <div className="text-[10px] font-semibold uppercase text-[#555F68]">Teaching Periods</div>
+              <div className="text-base font-bold text-[#26394B]">
+                {schedules.reduce(
+                  (sum, s) => sum + s.timeBlocks.filter((b) => b.isSchedulable && !b.isBreak).length,
+                  0,
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Create form */}
         {creating && (
