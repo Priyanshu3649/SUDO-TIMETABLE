@@ -243,7 +243,17 @@ export const LoginPage = () => {
             <div className="mt-5 grid gap-3 border-t border-border pt-4 text-xs text-muted-foreground sm:grid-cols-2">
               <div className="space-y-1">
                 <p className="font-semibold text-foreground">Contact Us</p>
-                <p>Company: <span className="text-foreground">Stove Research India Private Limited</span></p>
+                <p>
+                  Company:{" "}
+                  <a
+                    className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
+                    href="https://www.stoweresearch.com/"
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    Stowe Research International
+                  </a>
+                </p>
                 <p>Contact: <span className="text-foreground">RS Tanwar / Animesh Mishra</span></p>
                 <p>Employee: <span className="text-foreground">Jitendra Pandey</span></p>
                 <p>

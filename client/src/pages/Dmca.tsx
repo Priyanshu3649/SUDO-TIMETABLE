@@ -20,9 +20,17 @@ export const DmcaPage = () => (
         <h2 className="text-base font-semibold">1. Copyright</h2>
         <p>
           Sudo Timetable and its original content, features, and functionality are
-          owned by Stove Research India Private Limited and are protected by applicable
-          copyright laws. School timetable data generated or uploaded by a
-          school remains the property of that school.
+          owned by{" "}
+          <a
+            className="font-medium underline"
+            href="https://www.stoweresearch.com/"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            Stowe Research International
+          </a>{" "}
+          and are protected by applicable copyright laws. School timetable data
+          generated or uploaded by a school remains the property of that school.
         </p>
       </section>
 
