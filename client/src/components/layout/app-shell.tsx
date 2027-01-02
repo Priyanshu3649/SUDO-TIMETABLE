@@ -1,6 +1,8 @@
 import { Outlet } from "react-router";
 
 import { DeveloperCustomizerModal } from "@/components/ui/developer-customizer-modal";
+import { GlobalVoiceAssistant } from "@/components/ui/global-voice-assistant";
+import { GuidedTour } from "@/components/ui/guided-tour";
 import { useSchool } from "@/features/schools/school-context";
 import { useAuth } from "@/features/auth/auth-context";
 import type { AuthRole } from "@/features/auth/auth-types";
@@ -46,6 +48,10 @@ export const AppShell = ({ role }: { role?: AuthRole | null }) => {
       <KeyboardNavigator role={effectiveRole} />
 
       <DeveloperCustomizerModal />
+
+      <GlobalVoiceAssistant />
+
+      <GuidedTour role={effectiveRole} />
 
       {/* Mobile bottom nav */}
       <BottomNavigation role={effectiveRole} />

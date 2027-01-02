@@ -70,10 +70,6 @@ export type TopMenu = {
 // Roles that are always treated as "full access" — no filtering for these
 export const SUPER_ROLES: AuthRole[] = ["SuperAdmin", "PlatformAdmin", "Admin"];
 const ADMIN: AuthRole[] = ["SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin", "PlatformAdmin"];
-const ALL_AUTH: AuthRole[] = [
-  "PersonalTeacher", "Teacher", "SchoolAdmin", "SchoolOwner",
-  "PlatformAdmin", "Admin", "SuperAdmin",
-];
 // Kept for future use when student/parent portals are added
 export const SCHOOL_USERS: AuthRole[] = [
   "Teacher", "SchoolAdmin", "SchoolOwner", "Admin", "SuperAdmin", "PlatformAdmin",
@@ -169,7 +165,7 @@ export const TOP_MENUS: TopMenu[] = [
     label: "Academics",
     icon: BookOpen,
     href: "/classes",
-    roles: ALL_AUTH,
+    roles: ["PersonalTeacher", ...ADMIN],
     dropdownGroups: [
       {
         id: "ac-structure",
@@ -336,7 +332,7 @@ export const TOP_MENUS: TopMenu[] = [
     label: "Resources",
     icon: DoorOpen,
     href: "/rooms",
-    roles: ALL_AUTH,
+    roles: ["PersonalTeacher", ...ADMIN],
     dropdownGroups: [
       {
         id: "rs-infra",
@@ -428,11 +424,16 @@ export const TOP_MENUS: TopMenu[] = [
         id: "adm-sg",
         label: "Administration",
         items: [
-          { id: "adms-rbac",    label: "Permissions",         href: "/rbac",            icon: Shield },
-          { id: "adms-admin",   label: "Admin Panel",         href: "/admin",           icon: Settings },
-          { id: "adms-users",   label: "User Management",     href: "/user-management", icon: Users,    roles: ["PlatformAdmin","SuperAdmin"] },
-          { id: "adms-system",  label: "System Settings",     href: "/system-settings", icon: Settings, roles: ["PlatformAdmin","SuperAdmin"] },
-          { id: "adms-platform",label: "Platform",            href: "/platform",        icon: Building2,roles: ["PlatformAdmin","SuperAdmin"] },
+          { id: "adms-rbac",        label: "Permissions (RBAC)",     href: "/rbac",            icon: Shield },
+          { id: "adms-constraints", label: "Constraint Registry",    href: "/constraints",     icon: Settings },
+          { id: "adms-repair",      label: "Repair & Quality Audit", href: "/repair",          icon: Settings },
+          { id: "adms-exams",       label: "Exam Timetable",         href: "/exams",           icon: Settings },
+          { id: "adms-duties",      label: "Break Duties",           href: "/duties",          icon: Users },
+          { id: "adms-swaps",       label: "Peer Swaps & Notes",     href: "/swaps",           icon: Users },
+          { id: "adms-admin",       label: "Admin Panel",            href: "/admin",           icon: Settings },
+          { id: "adms-users",       label: "User Management",        href: "/user-management", icon: Users,    roles: ["PlatformAdmin","SuperAdmin"] },
+          { id: "adms-system",      label: "System Settings",        href: "/system-settings", icon: Settings, roles: ["PlatformAdmin","SuperAdmin"] },
+          { id: "adms-platform",    label: "Platform Overview",      href: "/platform",        icon: Building2,roles: ["PlatformAdmin","SuperAdmin"] },
         ],
       },
     ],
@@ -474,10 +475,10 @@ const ROUTE_TO_MENU: Record<string, string> = {
   "/reports": "reports",
   "/rbac": "admin",
   "/constraints": "admin",
-  "/repair": "timetable",
-  "/exams": "timetable",
-  "/duties": "operations",
-  "/swaps": "operations",
+  "/repair": "admin",
+  "/exams": "admin",
+  "/duties": "admin",
+  "/swaps": "admin",
   "/parent-portal": "dashboard",
   "/admin": "admin",
   "/user-management": "admin",

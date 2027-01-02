@@ -15,7 +15,11 @@ export const listByAbsenceController: RequestHandler = asyncHandler(async (req, 
 export const listByDateController: RequestHandler = asyncHandler(async (req, res) => {
   const date =
     typeof req.query.date === "string" ? req.query.date : new Date().toISOString().split("T")[0]!;
-  const data = await substitutionsService.listByDate(date, getSchoolScopeFromRequest(req));
+  const data = await substitutionsService.listByDate(
+    date,
+    getSchoolScopeFromRequest(req),
+    req.auth ? { userId: req.auth.userId, role: req.auth.role } : undefined,
+  );
   sendData(res, req, data);
 });
 

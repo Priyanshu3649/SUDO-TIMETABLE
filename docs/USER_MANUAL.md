@@ -19,25 +19,25 @@
 
 You can operate the entire application without touching the mouse:
 
-| Shortcut | Action |
-|---|---|
-| `Ctrl + K` (Windows/Linux) or `Cmd + K` (Mac) or `/` | Open the **Command Palette** to search and jump to any module |
-| `?` | Open/close the **Keyboard Shortcuts** reference modal |
-| `Tab` / `Shift + Tab` | Move focus forward/backward through buttons, inputs, and table cells |
-| `Enter` / `Space` | Activate focused button, cell, or dropdown item |
-| `Esc` | Close any open modal, dialog, or Command Palette |
-| `g` then `d` | Go to **Dashboard** |
-| `g` then `t` | Go to **Timetable** (`/schedule`) |
-| `g` then `i` | Go to **Interactive Timetable Grid** (`/timetable-grid`) |
-| `g` then `c` | Go to **Classes** (`/classes`) |
-| `g` then `s` | Go to **Subjects** (`/subjects`) |
-| `g` then `e` | Go to **Teachers** (`/teachers`) |
-| `g` then `r` | Go to **Rooms** (`/rooms`) |
-| `g` then `b` | Go to **Substitutions** (`/substitutions`) |
-| `g` then `a` | Go to **AI Assistant** (`/ai`) |
-| `g` then `x` | Go to **Constraint Registry** (`/constraints`) |
-| `g` then `q` | Go to **Minimum-Disruption Repair & Quality Audit** (`/repair`) |
-| `g` then `p` | Go to **Profile & Security** (`/profile`) |
+| Shortcut                                             | Action                                                               |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `Ctrl + K` (Windows/Linux) or `Cmd + K` (Mac) or `/` | Open the **Command Palette** to search and jump to any module        |
+| `?`                                                  | Open/close the **Keyboard Shortcuts** reference modal                |
+| `Tab` / `Shift + Tab`                                | Move focus forward/backward through buttons, inputs, and table cells |
+| `Enter` / `Space`                                    | Activate focused button, cell, or dropdown item                      |
+| `Esc`                                                | Close any open modal, dialog, or Command Palette                     |
+| `g` then `d`                                         | Go to **Dashboard**                                                  |
+| `g` then `t`                                         | Go to **Timetable** (`/schedule`)                                    |
+| `g` then `i`                                         | Go to **Interactive Timetable Grid** (`/timetable-grid`)             |
+| `g` then `c`                                         | Go to **Classes** (`/classes`)                                       |
+| `g` then `s`                                         | Go to **Subjects** (`/subjects`)                                     |
+| `g` then `e`                                         | Go to **Teachers** (`/teachers`)                                     |
+| `g` then `r`                                         | Go to **Rooms** (`/rooms`)                                           |
+| `g` then `b`                                         | Go to **Substitutions** (`/substitutions`)                           |
+| `g` then `a`                                         | Go to **AI Assistant** (`/ai`)                                       |
+| `g` then `x`                                         | Go to **Constraint Registry** (`/constraints`)                       |
+| `g` then `q`                                         | Go to **Minimum-Disruption Repair & Quality Audit** (`/repair`)      |
+| `g` then `p`                                         | Go to **Profile & Security** (`/profile`)                            |
 
 ---
 
@@ -70,6 +70,7 @@ You can operate the entire application without touching the mouse:
 ## 4. Automatic Timetable Generation & Editing
 
 ### Automatic Generation (`/timetable-grid` → **Auto-Generate**)
+
 1. Select options:
    - **First Period = Class Teacher Daily**
    - **Pin Games Periods** (automatically scheduled on **Wednesday & Saturday** using `Games`)
@@ -81,10 +82,12 @@ You can operate the entire application without touching the mouse:
    - **Zero-Vacancy Policy**: fills leftover teaching periods with core academic subjects (max 2/day) or `Activity`/`Library`, and reports exact diagnostics if any slot cannot be filled.
 
 ### Interactive Timetable Grid (`/timetable-grid`)
+
 - Click any cell to **Edit** (smart subject & teacher filtering), **Swap** with another slot, **Cancel**, or **Lock/Unlock** a lecture.
 - Combined elective slots show **`PE/CS/PSY`**, all 3 teachers, and all 3 rooms.
 
 ### Timetable View, All Classes & Exports (`/schedule`)
+
 - Switch between **By Class**, **All Classes** (scrollable view of every class's complete timetable), and **By Teacher**.
 - **Export / Print PDF**: Generates an **A4 Landscape** printable layout (one page per class, **Days as rows**, **Periods as columns**) with optional Assembly/Lunch/Break columns.
 - **Export CSV**: Downloads the published timetable as a `.csv` file.
@@ -118,6 +121,9 @@ You can operate the entire application without touching the mouse:
 - **Profile, MFA & Sessions** (`/profile`):
   - Edit your **Full Name**, **Email / Username**, and **Phone Number**.
   - Change your password.
-  - Enable/disable **Two-Factor Authentication (TOTP MFA)** with any authenticator app.
+  - Enable/disable **Two-Factor Authentication (TOTP MFA)** or **Email / WhatsApp Login OTP 2FA** (`Off`, `Email OTP`, `WhatsApp OTP`).
+  - Customize **Workspace & Timetable Preferences** (default view, grid density, teacher codes, Sunday visibility, field/text sizes, and personal subject colors — or ask the **Voice Assistant** to customize your own login).
   - Switch **Language / Locale** (`en`, `hi`, `as`).
   - Inspect **Recent Login Activity** and revoke **Active Sessions**.
+- **Global Voice Assistant**: Click the circular **40×40px microphone button** in the bottom-left corner of any page to ask data/how-to questions or navigate by voice (e.g. _"Go to timetable page"_).
+- **Printable Class–Class Teacher Directory**: On `/classes`, click **Print Class–Class Teacher List (A4)** to print a clean A4 directory of all classes and their assigned class teachers.

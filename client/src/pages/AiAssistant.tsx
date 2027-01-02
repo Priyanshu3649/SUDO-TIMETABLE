@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
 import { useToast } from "@/components/ui/toast";
+import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 import { apiRequest } from "@/lib/api";
 
 interface ChatMessage {
@@ -61,6 +62,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 export function AiAssistantPage() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const { applyExternalPreferences } = useDeveloperMode();
   const [prompt, setPrompt] = useState("");
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -314,6 +316,7 @@ export function AiAssistantPage() {
         model: string;
         detectedLanguage?: string;
         sources: Array<{ type: string; description: string; count?: number }>;
+        appliedPreferences?: Record<string, unknown>;
       }>("/api/ai/chat", {
         method: "POST",
         body: JSON.stringify({
@@ -329,6 +332,10 @@ export function AiAssistantPage() {
         ...prev,
         { role: "assistant", content: res.answer, sources: res.sources },
       ]);
+      if (res.appliedPreferences) {
+        applyExternalPreferences(res.appliedPreferences);
+        showToast({ title: "Workspace updated for your login", variant: "success" });
+      }
       void queryClient.invalidateQueries({ queryKey: ["ai-history"] });
       if (voiceEnabled) {
         speakText(res.answer, res.detectedLanguage ?? language);

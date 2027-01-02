@@ -45,6 +45,14 @@ export const useLogin = () => {
       });
     },
     onSuccess: (session, variables) => {
+      if ("requiresOtp" in session) {
+        showToast({
+          description: `Verification code sent via ${session.channel === "whatsapp" ? "WhatsApp" : "Email"} to ${session.maskedDestination}.`,
+          title: "2FA Verification Required",
+          variant: "success",
+        });
+        return;
+      }
       auth.setSession(session, variables.rememberMe);
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
       showToast({

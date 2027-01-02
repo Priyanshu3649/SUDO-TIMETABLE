@@ -8,7 +8,11 @@ import { absenceCreateSchema, teacherAbsencesService } from "./teacher-absences.
 
 export const listAbsencesController: RequestHandler = asyncHandler(async (req, res) => {
   const date = typeof req.query.date === "string" ? req.query.date : undefined;
-  const data = await teacherAbsencesService.list(getSchoolScopeFromRequest(req), date);
+  const data = await teacherAbsencesService.list(
+    getSchoolScopeFromRequest(req),
+    date,
+    req.auth ? { userId: req.auth.userId, role: req.auth.role } : undefined,
+  );
   sendData(res, req, data);
 });
 

@@ -13,14 +13,30 @@ import {
 } from "../../utils/school-scope.js";
 
 export const classesService = {
-  listClasses: async ({ limit, offset }: ListQueryInput, scope: SchoolScope) => {
+  listClasses: async (
+    { limit, offset }: ListQueryInput,
+    scope: SchoolScope,
+    auth?: { userId: string; role: string },
+  ) => {
     const prisma = await getPrisma();
+    const isTeacher = auth?.role === "Teacher" || auth?.role === "PersonalTeacher";
 
     return prisma.class.findMany({
       orderBy: [{ academicYear: "desc" }, { name: "asc" }, { section: "asc" }],
       skip: offset,
       take: limit,
-      where: createWorkspaceWhere(scope),
+      where: {
+        ...createWorkspaceWhere(scope),
+        ...(isTeacher && auth?.userId
+          ? {
+              OR: [
+                { classTeacher: { userId: auth.userId } },
+                { schedules: { some: { teacher: { userId: auth.userId } } } },
+                { teacherAssignments: { some: { teacher: { userId: auth.userId } } } },
+              ],
+            }
+          : {}),
+      },
     });
   },
 
@@ -39,6 +55,23 @@ export const classesService = {
       schoolId: scope.schoolId,
       userId: actorId,
     });
+
+    const dup = await prisma.class.findFirst({
+      where: {
+        ...createWorkspaceWhere(scope),
+        name: input.name,
+        section: input.section,
+        academicYear: input.academicYear,
+      },
+      select: { id: true },
+    });
+    if (dup) {
+      throw new ApiError(
+        409,
+        "DUPLICATE_CLASS",
+        `Class "${input.name}${input.section ? `-${input.section}` : ""}" for "${input.academicYear}" already exists.`,
+      );
+    }
 
     return prisma.class.create({
       data: {

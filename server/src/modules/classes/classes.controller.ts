@@ -14,7 +14,11 @@ import { classesService } from "./classes.service.js";
 export const listClassesController: RequestHandler = asyncHandler(
   async (request, response) => {
     const query = listQuerySchema.parse(request.query);
-    const classes = await classesService.listClasses(query, getSchoolScopeFromRequest(request));
+    const classes = await classesService.listClasses(
+      query,
+      getSchoolScopeFromRequest(request),
+      request.auth ? { userId: request.auth.userId, role: request.auth.role } : undefined,
+    );
 
     sendData(response, request, classes);
   },

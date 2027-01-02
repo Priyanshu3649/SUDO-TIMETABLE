@@ -108,6 +108,16 @@ teachersRouter.post(
       throw new ApiError(409, "DUPLICATE_TEACHER_EMAIL", `Email "${email}" is already used by another teacher.`);
     }
 
+    if (input.phone) {
+      const dupPhone = await prisma.teacher.findFirst({
+        where: { schoolId: scope.schoolId, phone: input.phone },
+        select: { id: true },
+      });
+      if (dupPhone) {
+        throw new ApiError(409, "DUPLICATE_TEACHER_PHONE", `Phone "${input.phone}" is already used by another teacher in this school.`);
+      }
+    }
+
     const existingUser = await prisma.user.findUnique({ where: { email } });
     const tempPasswordHash = await argon2.hash("Teacher@2026!", {
       memoryCost: 19456,

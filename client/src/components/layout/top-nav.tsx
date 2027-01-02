@@ -1,8 +1,9 @@
-import { Code2, GraduationCap, Sliders, User } from "lucide-react";
+import { Code2, Compass, GraduationCap, Sliders, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, useLocation } from "react-router";
 
+import { startGuidedTour } from "@/components/ui/guided-tour";
 import { HelpTip, getPageHelp } from "@/components/ui/help-tip";
 import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 import { cn } from "@/lib/utils";
@@ -289,6 +290,15 @@ export function TopNav({ role }: { role: AuthRole | null | undefined }) {
           <SchoolSwitcher />
         </div>
         <RoleSwitcher />
+        <button
+          type="button"
+          onClick={startGuidedTour}
+          title="Start Interactive Walkthrough Tour"
+          className="hidden sm:inline-flex items-center gap-1 rounded border border-white/30 bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-white/20"
+        >
+          <Compass size={11} />
+          Tour
+        </button>
         <HelpTip {...pageHelp} light />
         <ProfileMenu />
       </div>

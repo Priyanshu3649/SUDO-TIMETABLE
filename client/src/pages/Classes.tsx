@@ -2,10 +2,12 @@ import { useState } from "react";
 
 import { DataGrid } from "@/components/data-grid/DataGrid";
 import { Button } from "@/components/ui/button";
+import { buildClassTeacherPrintHtml, printTimetable } from "@/features/schedules/schedule-print";
 import { useScheduleResources } from "@/features/schedules/schedule-hooks";
 import { useResourceMutations } from "@/features/schedules/schedule-hooks";
 import { downloadTextFile } from "@/features/schedules/schedule-import-export";
 import type { ClassFormValues, DayOfWeek } from "@/features/schedules/schedule-types";
+import { useSchool } from "@/features/schools/school-context";
 
 const DAYS: DayOfWeek[] = [
   "Monday",
@@ -34,6 +36,9 @@ export const ClassesPage = () => {
   const mutations = useResourceMutations();
   const classes = resources.classes.data ?? [];
   const teachers = resources.teachers.data ?? [];
+  const { activeSchoolId, memberships } = useSchool();
+  const activeSchoolName =
+    memberships.find((m) => m.schoolId === activeSchoolId)?.school.name ?? "Sudo Timetable";
   const [form, setForm] = useState<ClassFormValues>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -220,7 +225,17 @@ export const ClassesPage = () => {
           )}
         </div>
       </form>
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button
+          onClick={() => {
+            const html = buildClassTeacherPrintHtml(classes, teachers, activeSchoolName);
+            printTimetable(html);
+          }}
+          type="button"
+          variant="secondary"
+        >
+          Print Class–Class Teacher List (A4)
+        </Button>
         <Button
           onClick={() =>
             downloadTextFile({

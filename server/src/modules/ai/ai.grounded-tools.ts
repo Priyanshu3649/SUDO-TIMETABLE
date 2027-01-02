@@ -4,6 +4,11 @@ import { z } from "zod";
 import { getPrisma } from "../../config/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import type { SchoolScope } from "../../utils/school-scope.js";
+import {
+  resetUserUiPreferences,
+  saveUserUiPreferences,
+  type UserUiPreferences,
+} from "../auth/user-prefs.store.js";
 import type { AiToolDefinition } from "./ai.providers.js";
 
 export type GroundedToolContext = {
@@ -790,6 +795,166 @@ export const GROUNDED_TOOLS: GroundedTool[] = [
         substitutionId: updated.id,
         substituteTeacherName: subTeacher.fullName,
         status: updated.status,
+      };
+    },
+  },
+  {
+    allowedTiers: ["platform", "school_admin", "personal"],
+    definition: {
+      name: "customizeMyWorkspace",
+      description:
+        "Customize the logged-in user's own UI layout, field size, font size, accent color, subject colors, or timetable grid preferences (applies only to the current user's login).",
+      parameters: {
+        type: "object",
+        properties: {
+          sidebarWidth: { type: "number", description: "Left sidebar width in pixels (140 to 420)." },
+          rightPanelWidth: { type: "number", description: "Right side panel width in pixels (180 to 460)." },
+          fieldSize: { type: "string", description: "Input/dropdown field size: compact, normal, or large." },
+          fontSize: {
+            type: "string",
+            description:
+              "Font size preset: xs (Extra Small), sm (Small), md (Medium - default), lg (Large), xl (Extra Large), or 2xl (Huge). If the user doesn't specify which size, ask them to choose from these 6 options.",
+          },
+          cellPadding: { type: "string", description: "Timetable cell padding: compact, normal, or spacious." },
+          accentColor: { type: "string", description: "Primary accent hex color like #2454D7 or #059669." },
+          subjectNameOrCode: { type: "string", description: "Optional subject name or short code to recolor for this user." },
+          subjectColor: { type: "string", description: "Hex color for the specified subject (e.g. #16A34A)." },
+          showTeacherCodes: { type: "boolean", description: "Show or hide teacher short codes in timetable cells." },
+          showSunday: { type: "boolean", description: "Show or hide Sunday row in Interactive Grid." },
+          showFreeLabel: { type: "boolean", description: "Show or hide 'Free' text in empty timetable cells." },
+          defaultTimetableView: { type: "string", description: "/timetable-grid or /schedule" },
+          reset: { type: "boolean", description: "Set true to reset all personal UI customizations to default." },
+        },
+      },
+    },
+    execute: async (args, ctx) => {
+      const parsed = z
+        .object({
+          sidebarWidth: z.number().min(140).max(420).optional(),
+          rightPanelWidth: z.number().min(180).max(460).optional(),
+          fieldSize: z.enum(["compact", "normal", "large"]).optional(),
+          fontSize: z.enum(["xs", "sm", "md", "lg", "xl", "2xl"]).optional(),
+          cellPadding: z.enum(["compact", "normal", "spacious"]).optional(),
+          accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+          subjectNameOrCode: z.string().trim().optional(),
+          subjectColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+          showTeacherCodes: z.boolean().optional(),
+          showSunday: z.boolean().optional(),
+          showFreeLabel: z.boolean().optional(),
+          defaultTimetableView: z.enum(["/timetable-grid", "/schedule"]).optional(),
+          reset: z.boolean().optional(),
+        })
+        .parse(args);
+
+      if (parsed.reset) {
+        const cleared = await resetUserUiPreferences(ctx.userId);
+        return { success: true, reset: true, preferences: cleared };
+      }
+
+      const patch: UserUiPreferences = {};
+      if (parsed.sidebarWidth !== undefined) patch.sidebarWidth = Math.round(parsed.sidebarWidth);
+      if (parsed.rightPanelWidth !== undefined) patch.rightPanelWidth = Math.round(parsed.rightPanelWidth);
+      if (parsed.fieldSize !== undefined) patch.fieldSize = parsed.fieldSize;
+      if (parsed.fontSize !== undefined) patch.fontSize = parsed.fontSize;
+      if (parsed.cellPadding !== undefined) patch.cellPadding = parsed.cellPadding;
+      if (parsed.accentColor !== undefined) patch.accentColor = parsed.accentColor;
+      if (parsed.showTeacherCodes !== undefined) patch.showTeacherCodes = parsed.showTeacherCodes;
+      if (parsed.showSunday !== undefined) patch.showSunday = parsed.showSunday;
+      if (parsed.showFreeLabel !== undefined) patch.showFreeLabel = parsed.showFreeLabel;
+      if (parsed.defaultTimetableView !== undefined) patch.defaultTimetableView = parsed.defaultTimetableView;
+
+      if (parsed.subjectNameOrCode && parsed.subjectColor) {
+        const prisma = await getPrisma();
+        const subject = await prisma.subject.findFirst({
+          where: {
+            ...(ctx.scope.schoolId ? { schoolId: ctx.scope.schoolId } : {}),
+            OR: [
+              { name: { contains: parsed.subjectNameOrCode } },
+              { shortCode: parsed.subjectNameOrCode.toUpperCase() },
+            ],
+          },
+          select: { id: true, name: true, shortCode: true },
+        });
+        if (!subject) {
+          throw new ApiError(404, "SUBJECT_NOT_FOUND", `No subject found matching "${parsed.subjectNameOrCode}".`);
+        }
+        patch.customSubjectColors = { [subject.id]: parsed.subjectColor };
+      }
+
+      const updated = await saveUserUiPreferences(ctx.userId, patch);
+      return { success: true, preferences: updated };
+    },
+  },
+  {
+    allowedTiers: ["platform", "school_admin", "personal"],
+    definition: {
+      name: "navigateToPage",
+      description:
+        "Navigate the user's browser to a specific page in Sudo Timetable when they say 'go to timetable', 'open teachers', 'show dashboard', etc.",
+      parameters: {
+        type: "object",
+        properties: {
+          page: {
+            type: "string",
+            description:
+              "Target page name or route, e.g. dashboard, timetable, interactive grid, timetable editor, bell schedules, teachers, classes, subjects, rooms, absences, substitutions, reports, analytics, profile, import data, admin, rbac.",
+          },
+        },
+        required: ["page"],
+      },
+    },
+    execute: async (args, ctx) => {
+      const raw = String(args.page ?? "").trim().toLowerCase();
+      const tier = getRoleTier(ctx.role);
+      const routes: Array<{
+        match: string[];
+        route: string;
+        label: string;
+        minTier: "personal" | "school_admin" | "platform";
+      }> = [
+        { match: ["interactive", "grid", "timetable", "schedule"], route: "/timetable-grid", label: "Interactive Timetable Grid", minTier: "personal" },
+        { match: ["editor"], route: "/schedule", label: "Timetable Editor", minTier: "personal" },
+        { match: ["request"], route: "/requests", label: "My Requests", minTier: "personal" },
+        { match: ["profile", "preference"], route: "/profile", label: "Profile", minTier: "personal" },
+        { match: ["notification"], route: "/notifications", label: "Notifications", minTier: "personal" },
+        { match: ["dashboard", "home"], route: "/dashboard", label: "Dashboard", minTier: "personal" },
+        { match: ["bell"], route: "/bell-schedules", label: "Bell Schedules", minTier: "school_admin" },
+        { match: ["version"], route: "/timetable-versions", label: "Timetable Versions", minTier: "school_admin" },
+        { match: ["teacher", "staff"], route: "/teachers", label: "Teachers", minTier: "school_admin" },
+        { match: ["class", "section"], route: "/classes", label: "Classes & Sections", minTier: "school_admin" },
+        { match: ["subject allocation", "allocation"], route: "/subject-allocations", label: "Subject Allocations", minTier: "school_admin" },
+        { match: ["teacher assignment", "assignment"], route: "/teacher-assignments", label: "Teacher Assignments", minTier: "school_admin" },
+        { match: ["subject"], route: "/subjects", label: "Subjects", minTier: "school_admin" },
+        { match: ["time slot", "slot"], route: "/time-slots", label: "Time Slots", minTier: "school_admin" },
+        { match: ["room"], route: "/rooms", label: "Rooms", minTier: "school_admin" },
+        { match: ["absent", "absence"], route: "/absences", label: "Absences", minTier: "school_admin" },
+        { match: ["sub", "substitution"], route: "/substitutions", label: "Substitutions", minTier: "school_admin" },
+        { match: ["report"], route: "/reports", label: "Reports", minTier: "school_admin" },
+        { match: ["analytic"], route: "/analytics", label: "Analytics", minTier: "school_admin" },
+        { match: ["import", "excel"], route: "/import-data", label: "Import Data", minTier: "school_admin" },
+        { match: ["rbac", "permission"], route: "/rbac", label: "Permissions (RBAC)", minTier: "school_admin" },
+        { match: ["constraint"], route: "/constraints", label: "Constraint Registry", minTier: "school_admin" },
+        { match: ["repair", "audit"], route: "/repair", label: "Repair & Quality Audit", minTier: "school_admin" },
+        { match: ["exam"], route: "/exams", label: "Exam Timetable", minTier: "school_admin" },
+        { match: ["dut"], route: "/duties", label: "Break Duties", minTier: "school_admin" },
+        { match: ["swap"], route: "/swaps", label: "Peer Swaps", minTier: "school_admin" },
+        { match: ["admin"], route: "/admin", label: "Admin Panel", minTier: "school_admin" },
+        { match: ["platform"], route: "/platform", label: "Platform Overview", minTier: "platform" },
+        { match: ["user management"], route: "/user-management", label: "User Management", minTier: "platform" },
+        { match: ["system setting"], route: "/system-settings", label: "System Settings", minTier: "platform" },
+      ];
+      const found = routes.find((r) => r.match.some((m) => raw.includes(m)));
+      const target = found ?? { route: "/dashboard", label: "Dashboard", minTier: "personal" as const };
+      if (
+        (target.minTier === "platform" && tier !== "platform") ||
+        (target.minTier === "school_admin" && tier !== "platform" && tier !== "school_admin")
+      ) {
+        throw new ApiError(403, "AI_FORBIDDEN", "Sorry, you don't have the permission.");
+      }
+      return {
+        success: true,
+        navigationTarget: target.route,
+        pageLabel: target.label,
       };
     },
   },

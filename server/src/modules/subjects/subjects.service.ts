@@ -40,6 +40,21 @@ export const subjectsService = {
       userId: actorId,
     });
 
+    const dup = await prisma.subject.findFirst({
+      where: {
+        ...createWorkspaceWhere(scope),
+        OR: [{ name: input.name }, { shortCode: input.shortCode }],
+      },
+      select: { id: true, name: true, shortCode: true },
+    });
+    if (dup) {
+      throw new ApiError(
+        409,
+        "DUPLICATE_SUBJECT",
+        `Subject "${dup.name}" (${dup.shortCode}) already exists in this workspace.`,
+      );
+    }
+
     return prisma.subject.create({
       data: {
         category: input.category,

@@ -72,8 +72,11 @@ function QuickAction({ label, href, icon: Icon }: { label: string; href: string;
 }
 
 export const DashboardPage = () => {
-  const { user } = useAuth();
-  const { activeSchoolId } = useSchool();
+  const { user, viewRole } = useAuth();
+  const { activeSchoolId, activeWorkspaceRole } = useSchool();
+  const effectiveRole = viewRole ?? activeWorkspaceRole ?? user?.role;
+  const isTeacherDashboard =
+    effectiveRole === "Teacher" || effectiveRole === "PersonalTeacher";
   const { data: stats, isLoading } = useDashboardStats();
   const { data: workload = [] } = useTeacherWorkload();
   const { data: rooms = [] } = useRoomUtilization();
@@ -128,20 +131,25 @@ export const DashboardPage = () => {
       footerText={`Sudo Timetable Platform · ${today}`}
     >
       <div className="space-y-4">
-        {/* Welcome strip */}
-        <div className="bg-[#2454D7] px-3 py-2 flex items-center justify-between gap-2">
+        {/* Welcome strip — Authoritative Classic Academic Header */}
+        <div
+          className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border border-[#1E3A5F]"
+          style={{ backgroundColor: "var(--ui-accent, #1E3A5F)" }}
+        >
           <div>
-            <h1 className="text-sm font-semibold text-white">
-              Welcome back{user?.email ? `, ${user.email.split("@")[0]}` : ""}
+            <h1 className="text-sm font-bold tracking-wide text-white uppercase">
+              {isTeacherDashboard ? "Teacher Academic Console" : "Principal & Timetable Command Center"}
             </h1>
-            <p className="text-[11px] text-blue-200">{today}</p>
+            <p className="text-xs text-blue-100">
+              Welcome, {user?.name ?? user?.email?.split("@")[0] ?? "User"} · {today}
+            </p>
           </div>
           <div className="flex items-center gap-2">
             {isDeveloperView && (
               <button
                 type="button"
                 onClick={() => setCustomizerOpen(true)}
-                className="inline-flex items-center gap-1 bg-amber-400 px-2.5 py-1 text-xs font-semibold text-[#111827] hover:bg-amber-300"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-sm bg-amber-400 px-3 py-1 text-xs font-semibold text-[#111827] hover:bg-amber-300"
               >
                 <Sliders size={12} />
                 Customize Layout &amp; Colors
@@ -150,7 +158,7 @@ export const DashboardPage = () => {
             {!activeSchoolId && (
               <Link
                 to="/schools/new"
-                className="bg-white text-[#2454D7] px-3 py-1 text-xs font-semibold hover:bg-[#EAF4F6]"
+                className="inline-flex min-h-[36px] items-center rounded-sm bg-white px-3 py-1 text-xs font-semibold text-[#1E3A5F] hover:bg-[#EAF4F6]"
               >
                 + Create School
               </Link>
@@ -176,22 +184,35 @@ export const DashboardPage = () => {
           <>
             {/* Stats grid */}
             <div>
-              <div className="flex items-center justify-between bg-[#D9D9D9] px-3 py-1 mb-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#555F68]">
-                  School Overview
+              <div className="flex items-center justify-between border border-[#B8C4CC] bg-[#E2E8F0] px-3 py-1.5 mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#1E3A5F]">
+                  {isTeacherDashboard ? "My Teaching Overview" : "School Overview"}
                 </span>
                 <HelpTip
-                  title="School Overview"
-                  whatIsIt="Live counts of teachers, classes, subjects, rooms, scheduled periods, and today's substitutions for your active school."
-                  howToUse="Click any metric card to jump directly to its management page."
-                  whatItDoes="Queries the school's database records in real time."
+                  title={isTeacherDashboard ? "My Teaching Overview" : "School Overview"}
+                  whatIsIt={
+                    isTeacherDashboard
+                      ? "Your personal teaching metrics: classes you teach, subjects, scheduled lectures, arrangements, and requests."
+                      : "Live counts of teachers, classes, subjects, rooms, scheduled periods, and today's substitutions for your active school."
+                  }
+                  howToUse="Click any metric card to jump directly to its page."
+                  whatItDoes="Queries your permitted database records in real time."
                 />
               </div>
               {isLoading ? (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                  {Array.from({ length: 8 }).map((_, i) => (
+                  {Array.from({ length: isTeacherDashboard ? 6 : 8 }).map((_, i) => (
                     <Skeleton key={i} className="h-16" />
                   ))}
+                </div>
+              ) : isTeacherDashboard ? (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <StatCard label="My Classes" value={stats?.classes ?? 0} icon={BookOpen} color="bg-indigo-500" href="/timetable-grid" />
+                  <StatCard label="My Subjects" value={stats?.subjects ?? 0} icon={BookOpen} color="bg-purple-500" href="/timetable-grid" />
+                  <StatCard label="My Scheduled Lectures" value={stats?.scheduledPeriods ?? 0} icon={Clock} color="bg-green-500" href="/schedule" />
+                  <StatCard label="My Rooms Used" value={stats?.rooms ?? 0} icon={Building2} color="bg-teal-500" href="/timetable-grid" />
+                  <StatCard label="My Arrangements Today" value={stats?.substitutionsAssigned ?? 0} icon={CheckCircle} color="bg-emerald-500" href="/timetable-grid" />
+                  <StatCard label="My Pending Requests" value={stats?.pendingApprovals ?? 0} icon={Clock} color="bg-orange-500" href="/requests" />
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -246,68 +267,81 @@ export const DashboardPage = () => {
               </div>
             )}
 
-            {/* Power BI Analytical Overview */}
-            <div>
-              <div className="flex items-center justify-between bg-[#D9D9D9] px-3 py-1 mb-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#555F68]">
-                  Analytical Dashboard (Power BI View)
-                </span>
-                <HelpTip
-                  title="Analytical Dashboard"
-                  whatIsIt="Interactive visual breakdown of department workload, top teacher schedules, room utilization, and substitution operations."
-                  howToUse="Hover over any slice or bar to inspect exact counts and percentages."
-                  whatItDoes="Aggregates live MySQL timetable and substitution records into visual charts."
-                />
+            {/* Power BI Analytical Overview (Admin / Owner / Principal) */}
+            {!isTeacherDashboard && (
+              <div>
+                <div className="flex items-center justify-between border border-[#B8C4CC] bg-[#E2E8F0] px-3 py-1.5 mb-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#1E3A5F]">
+                    Analytical Dashboard (Power BI View)
+                  </span>
+                  <HelpTip
+                    title="Analytical Dashboard"
+                    whatIsIt="Interactive visual breakdown of department workload, top teacher schedules, room utilization, and substitution operations."
+                    howToUse="Hover over any slice or bar to inspect exact counts and percentages."
+                    whatItDoes="Aggregates live MySQL timetable and substitution records into visual charts."
+                  />
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <DonutPieChart
+                    title="Department Lecture Share"
+                    subtitle="Published weekly periods by department"
+                    data={departmentChartData}
+                    centerLabel="Lectures"
+                  />
+                  <HorizontalBarChart
+                    title="Top Teachers by Workload"
+                    subtitle="Weekly scheduled periods per teacher"
+                    data={topTeachersData}
+                    unit=" pds"
+                  />
+                  <VerticalColumnChart
+                    title="Room Occupancy"
+                    subtitle="Occupied seats vs room capacity (e.g. 30/40 seats = 75%)"
+                    data={roomUtilData}
+                    unit="%"
+                  />
+                  <DonutPieChart
+                    title="Daily Operations & Approvals"
+                    subtitle="Substitutions and pending requests"
+                    data={opsStatusData}
+                    centerLabel="Items"
+                  />
+                </div>
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
-                <DonutPieChart
-                  title="Department Lecture Share"
-                  subtitle="Published weekly periods by department"
-                  data={departmentChartData}
-                  centerLabel="Lectures"
-                />
-                <HorizontalBarChart
-                  title="Top Teachers by Workload"
-                  subtitle="Weekly scheduled periods per teacher"
-                  data={topTeachersData}
-                  unit=" pds"
-                />
-                <VerticalColumnChart
-                  title="Room Utilization"
-                  subtitle="Percentage of published slots using each room"
-                  data={roomUtilData}
-                  unit="%"
-                />
-                <DonutPieChart
-                  title="Daily Operations & Approvals"
-                  subtitle="Substitutions and pending requests"
-                  data={opsStatusData}
-                  centerLabel="Items"
-                />
-              </div>
-            </div>
+            )}
 
             {/* Quick actions */}
             <div>
-              <div className="flex items-center justify-between bg-[#D9D9D9] px-3 py-1 mb-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#555F68]">Quick Actions</span>
+              <div className="flex items-center justify-between border border-[#B8C4CC] bg-[#E2E8F0] px-3 py-1.5 mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#1E3A5F]">Quick Actions</span>
                 <HelpTip
                   title="Quick Actions"
-                  whatIsIt="One-click shortcuts to the most common daily timetabling and academic operations."
+                  whatIsIt="One-click shortcuts to your permitted daily timetabling operations."
                   howToUse="Click any action tile to navigate straight to that workflow."
-                  whatItDoes="Speeds up daily tasks like marking absences, assigning substitutions, or editing timetables."
+                  whatItDoes="Speeds up daily tasks within your role permissions."
                 />
               </div>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
-                <QuickAction label="Mark Teacher Absent" href="/absences" icon={AlertTriangle} />
-                <QuickAction label="Manage Substitutions" href="/substitutions" icon={Users} />
-                <QuickAction label="View Timetable" href="/schedule" icon={Calendar} />
-                <QuickAction label="Bell Schedules" href="/bell-schedules" icon={Clock} />
-                <QuickAction label="Add Teacher" href="/teachers" icon={Users} />
-                <QuickAction label="Configure Classes" href="/classes" icon={BookOpen} />
-                <QuickAction label="Analytics" href="/analytics" icon={CheckCircle} />
-                <QuickAction label="Notifications" href="/notifications" icon={AlertTriangle} />
-              </div>
+              {isTeacherDashboard ? (
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
+                  <QuickAction label="My Interactive Grid" href="/timetable-grid" icon={Calendar} />
+                  <QuickAction label="Timetable Editor" href="/schedule" icon={Clock} />
+                  <QuickAction label="My Requests" href="/requests" icon={CheckCircle} />
+                  <QuickAction label="AI Assistant" href="/ai" icon={Users} />
+                  <QuickAction label="Notifications" href="/notifications" icon={AlertTriangle} />
+                  <QuickAction label="My Profile & 2FA" href="/profile" icon={BookOpen} />
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
+                  <QuickAction label="Mark Teacher Absent" href="/absences" icon={AlertTriangle} />
+                  <QuickAction label="Manage Substitutions" href="/substitutions" icon={Users} />
+                  <QuickAction label="View Timetable" href="/schedule" icon={Calendar} />
+                  <QuickAction label="Bell Schedules" href="/bell-schedules" icon={Clock} />
+                  <QuickAction label="Add Teacher" href="/teachers" icon={Users} />
+                  <QuickAction label="Configure Classes" href="/classes" icon={BookOpen} />
+                  <QuickAction label="Analytics" href="/analytics" icon={CheckCircle} />
+                  <QuickAction label="Notifications" href="/notifications" icon={AlertTriangle} />
+                </div>
+              )}
             </div>
           </>
         )}

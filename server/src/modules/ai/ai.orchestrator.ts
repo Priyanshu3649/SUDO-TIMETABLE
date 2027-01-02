@@ -200,7 +200,7 @@ export const aiOrchestrator = {
       "2. NEVER invent teachers, classes, counts, schedules, or statistics.",
       "3. Always call the appropriate database tool(s) before answering data questions.",
       "4. If a tool returns 0 records or insufficient data, state clearly: \"I couldn't find any matching records in your school's database.\"",
-      "5. If the user asks for data outside their role or permission scope, reply: \"You do not have permission to access this information.\"",
+      "5. If the user asks for data, navigation, or an action outside their role or permission scope, reply: \"Sorry, you don't have the permission.\"",
       "6. If the user asks unrelated general internet trivia, politely explain that you only answer questions about SUDO Timetable data.",
       "7. Format lists and timetables cleanly in Markdown.",
       language && language !== "auto"
@@ -222,6 +222,8 @@ export const aiOrchestrator = {
 
     const sources: Array<{ type: "database"; description: string; count?: number }> = [];
     const prisma = await getPrisma();
+    let appliedPreferences: Record<string, unknown> | undefined;
+    let navigationTarget: string | undefined;
     let finalText = "";
     let usedModel = availability.model;
 
@@ -250,6 +252,22 @@ export const aiOrchestrator = {
         try {
           toolResult = await runGroundedTool(tc.name, tc.arguments, { userId, role, scope });
           sources.push({ type: "database", description: tc.name });
+          if (
+            tc.name === "customizeMyWorkspace" &&
+            toolResult &&
+            typeof toolResult === "object" &&
+            "preferences" in toolResult
+          ) {
+            appliedPreferences = (toolResult as { preferences: Record<string, unknown> }).preferences;
+          }
+          if (
+            tc.name === "navigateToPage" &&
+            toolResult &&
+            typeof toolResult === "object" &&
+            "navigationTarget" in toolResult
+          ) {
+            navigationTarget = String((toolResult as { navigationTarget: string }).navigationTarget);
+          }
         } catch (err) {
           succeeded = false;
           toolResult = {
@@ -314,6 +332,8 @@ export const aiOrchestrator = {
       model: usedModel,
       detectedLanguage,
       sources,
+      ...(appliedPreferences !== undefined ? { appliedPreferences } : {}),
+      ...(navigationTarget !== undefined ? { navigationTarget } : {}),
     };
   },
 };

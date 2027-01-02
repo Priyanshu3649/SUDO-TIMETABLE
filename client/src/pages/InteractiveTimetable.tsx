@@ -9,6 +9,9 @@ import { TimetableLegend } from "@/components/ui/timetable-legend";
 import { useToast } from "@/components/ui/toast";
 import { TypeaheadSelect } from "@/components/ui/typeahead-select";
 import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
+import { buildPrintHtml, printTimetable } from "@/features/schedules/schedule-print";
+import type { ScheduleEntry as PrintScheduleEntry, TimeSlotOption } from "@/features/schedules/schedule-types";
+import { useSchool } from "@/features/schools/school-context";
 import { apiRequest } from "@/lib/api";
 
 const BASE_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
@@ -67,6 +70,88 @@ export function InteractiveTimetablePage() {
     queryFn: () => apiRequest<SubjectOpt[]>("/api/subjects"),
   });
   const { state: devState } = useDeveloperMode();
+  const { activeSchoolId, memberships } = useSchool();
+  const activeSchoolName =
+    memberships.find((m) => m.schoolId === activeSchoolId)?.school.name ?? "Sudo Timetable";
+  const [printModalOpen, setPrintModalOpen] = useState(false);
+  const [printOpts, setPrintOpts] = useState({
+    includeAssembly: false,
+    includeLunch: true,
+    includeBreaks: false,
+  });
+
+  const handleConfirmPrint = () => {
+    const activeCls = classes.find((c) => c.id === activeClassId);
+    if (!activeCls) return;
+    const mappedSlots: TimeSlotOption[] = timeSlots.map((ts, idx) => ({
+      id: ts.id,
+      label: ts.label,
+      slotType: /assembly/i.test(ts.label)
+        ? "Assembly"
+        : /lunch/i.test(ts.label)
+          ? "Lunch"
+          : /break/i.test(ts.label)
+            ? "Break"
+            : "Period",
+      periodNumber: ts.periodNumber,
+      sortOrder: idx,
+      startTime: ts.startTime,
+      endTime: ts.endTime,
+      isBreak: /assembly|lunch|break/i.test(ts.label),
+    }));
+    const mappedSchedules: PrintScheduleEntry[] = schedules.map((s) => ({
+      id: s.id,
+      classId: s.classId,
+      dayOfWeek: s.dayOfWeek as PrintScheduleEntry["dayOfWeek"],
+      timeSlotId: s.timeSlotId,
+      subjectId: s.subjectId,
+      teacherId: s.teacherId,
+      roomId: s.roomId,
+      status: (s.status as PrintScheduleEntry["status"]) ?? "Published",
+      isLocked: Boolean(s.isLocked),
+      notes: null,
+      createdAt: "",
+      updatedAt: "",
+      class: { id: activeCls.id, name: activeCls.name, section: activeCls.section, academicYear: "2026-2027" },
+      subject: {
+        id: s.subject?.id ?? s.subjectId,
+        name: s.subject?.name ?? "Subject",
+        shortCode: s.subject?.shortCode ?? "SUB",
+        color: s.subject?.color ?? null,
+      },
+      teacher: {
+        id: s.teacher?.id ?? s.teacherId,
+        fullName: s.teacher?.fullName ?? "Teacher",
+        employeeCode: s.teacher?.employeeCode ?? "",
+        alphaCode: s.teacher?.alphaCode ?? null,
+        department: "",
+        color: null,
+      },
+      room: s.room ? { id: s.room.id, roomNumber: s.room.roomNumber, building: "", capacity: 0, roomType: "" } : null,
+      timeSlot: mappedSlots.find((t) => t.id === s.timeSlotId) ?? {
+        id: s.timeSlotId,
+        label: s.timeSlot?.label ?? "Period",
+        slotType: "Period",
+        periodNumber: s.timeSlot?.periodNumber ?? 1,
+        sortOrder: 0,
+        startTime: s.timeSlot?.startTime ?? "08:00",
+        endTime: s.timeSlot?.endTime ?? "08:45",
+        isBreak: false,
+      },
+    }));
+    const html = buildPrintHtml(
+      [{ id: activeCls.id, name: activeCls.name, section: activeCls.section }],
+      mappedSchedules,
+      mappedSlots,
+      {
+        ...printOpts,
+        schoolName: activeSchoolName,
+        academicYear: "2026-2027",
+      },
+    );
+    setPrintModalOpen(false);
+    printTimetable(html);
+  };
   const { data: rooms = [] } = useQuery({
     queryKey: ["rooms-list"],
     queryFn: () => apiRequest<RoomOpt[]>("/api/rooms"),
@@ -426,10 +511,10 @@ export function InteractiveTimetablePage() {
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => setPrintModalOpen(true)}
             className="border border-[#B8C4CC] bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#D9D9D9]"
           >
-            Print
+            Print A4
           </button>
         </div>
       }
@@ -502,7 +587,59 @@ export function InteractiveTimetablePage() {
         {isLoading ? (
           <div className="p-6 text-center text-xs text-gray-500">Loading timetable...</div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Day-Card View (<640px) */}
+          <div className="space-y-2 p-2 sm:hidden">
+            {days.map((day) => (
+              <div key={day} className="border border-[#B8C4CC] bg-white">
+                <div className="bg-[#1E3A5F] px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
+                  {day}
+                </div>
+                <div className="divide-y divide-[#E5E7EB]">
+                  {visibleSlots.map((slot) => {
+                    const entries = cellMap.get(`${day}:${slot.id}`) ?? [];
+                    const entry = entries[0];
+                    return (
+                      <div key={slot.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                        <div className="w-24 shrink-0">
+                          <div className="text-xs font-semibold text-[#1E3A5F]">{slot.label}</div>
+                          <div className="text-[11px] font-mono text-[#374151]">
+                            {formatTime(slot.startTime)}
+                          </div>
+                        </div>
+                        {entry ? (
+                          <button
+                            type="button"
+                            onClick={() => openEditor(entry)}
+                            className="min-h-[44px] flex-1 rounded-sm border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-left"
+                            style={{
+                              borderLeftWidth: 3,
+                              borderLeftColor:
+                                devState.customSubjectColors[entry.subjectId] ?? entry.subject?.color ?? "#1E3A5F",
+                            }}
+                          >
+                            <div className="text-xs font-semibold text-[#111827]">
+                              {entries.length > 1
+                                ? entries.map((e) => e.subject?.name).join(" / ")
+                                : entry.subject?.name}
+                            </div>
+                            <div className="text-[11px] text-[#374151]">
+                              {entry.teacher?.fullName} {entry.room?.roomNumber ? `· ${entry.room.roomNumber}` : ""}
+                            </div>
+                          </button>
+                        ) : (
+                          <div className="flex-1 text-right text-[11px] text-[#6B7280]">—</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Matrix View */}
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full min-w-[960px] border-collapse text-xs">
               <thead>
                 <tr className="bg-[#D9D9D9] text-[#111827]">
@@ -650,12 +787,70 @@ export function InteractiveTimetablePage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
       <div className="mt-2">
         <TimetableLegend subjects={subjects} teachers={teachers} defaultOpen={true} />
       </div>
+
+      {/* Print Options Dialog */}
+      {printModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm border border-[#B8C4CC] bg-white shadow-xl">
+            <div className="flex items-center justify-between bg-[#2454D7] px-3 py-2 text-xs font-semibold text-white">
+              <span>Print A4 Timetable Options</span>
+              <button type="button" onClick={() => setPrintModalOpen(false)} className="hover:opacity-80">
+                <X size={14} />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 text-xs">
+              <p className="text-[#555F68]">Choose which non-teaching slots to include on the A4 sheet:</p>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={printOpts.includeAssembly}
+                  onChange={(e) => setPrintOpts((p) => ({ ...p, includeAssembly: e.target.checked }))}
+                />
+                Include Assembly
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={printOpts.includeLunch}
+                  onChange={(e) => setPrintOpts((p) => ({ ...p, includeLunch: e.target.checked }))}
+                />
+                Include Lunch
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={printOpts.includeBreaks}
+                  onChange={(e) => setPrintOpts((p) => ({ ...p, includeBreaks: e.target.checked }))}
+                />
+                Include Short Breaks
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPrintModalOpen(false)}
+                  className="border border-[#B8C4CC] px-3 py-1 text-xs hover:bg-[#D9D9D9]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmPrint}
+                  className="bg-[#2454D7] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1a3fa0]"
+                >
+                  Print A4 Sheet
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Auto-generate options dialog */}
       {genOptionsOpen && (

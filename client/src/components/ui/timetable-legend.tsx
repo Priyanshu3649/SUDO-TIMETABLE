@@ -1,5 +1,5 @@
-import { ChevronDown, ChevronUp, Info } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, ChevronUp, Info, Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 
@@ -36,59 +36,136 @@ export function TimetableLegend({
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [query, setQuery] = useState("");
+  const [subjectFilter, setSubjectFilter] = useState("");
+  const [teacherFilter, setTeacherFilter] = useState("");
   const { state } = useDeveloperMode();
 
-  const teachersWithCodes = teachers.filter((t) => t.alphaCode || t.numericCode || t.employeeCode);
+  const teachersWithCodes = useMemo(
+    () => teachers.filter((t) => t.alphaCode || t.numericCode || t.employeeCode),
+    [teachers],
+  );
+
+  const globalQ = query.trim().toLowerCase();
+  const subQ = (subjectFilter || query).trim().toLowerCase();
+  const teachQ = (teacherFilter || query).trim().toLowerCase();
+
+  const filteredBadges = useMemo(() => {
+    if (!globalQ) return BADGE_LEGEND;
+    return BADGE_LEGEND.filter(
+      (b) => b.code.toLowerCase().includes(globalQ) || b.label.toLowerCase().includes(globalQ),
+    );
+  }, [globalQ]);
+
+  const filteredSubjects = useMemo(() => {
+    if (!subQ) return subjects;
+    return subjects.filter(
+      (s) =>
+        s.shortCode.toLowerCase().includes(subQ) ||
+        s.name.toLowerCase().includes(subQ),
+    );
+  }, [subjects, subQ]);
+
+  const filteredTeachers = useMemo(() => {
+    if (!teachQ) return teachersWithCodes;
+    return teachersWithCodes.filter((t) => {
+      const codes = [t.alphaCode, t.numericCode, t.employeeCode].filter(Boolean).join(" ").toLowerCase();
+      return codes.includes(teachQ) || t.fullName.toLowerCase().includes(teachQ);
+    });
+  }, [teachersWithCodes, teachQ]);
 
   return (
     <div className="border border-[#B8C4CC] bg-white text-xs">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between bg-[#EAF4F6] px-3 py-1.5 text-left hover:bg-[#DDEEF2]"
-      >
-        <span className="flex items-center gap-2 font-semibold text-[#26394B]">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#EAF4F6] px-3 py-1.5">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-2 text-left font-semibold text-[#26394B] hover:text-[#2454D7]"
+        >
           <Info size={13} className="text-[#2454D7]" />
-          Timetable Legend &amp; Short Codes
+          <span>Timetable Legend &amp; Short Codes</span>
           <span className="font-normal text-[#555F68]">
             (Badges: CT, EL, LAB, CNCL · {subjects.length} Subjects · {teachersWithCodes.length} Teachers)
           </span>
-        </span>
-        <span className="flex items-center gap-1 text-[11px] font-medium text-[#2454D7]">
-          {open ? "Hide Legend" : "Show Legend"}
-          {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-        </span>
-      </button>
+        </button>
+
+        <div className="flex items-center gap-2">
+          {open && (
+            <div className="relative flex items-center">
+              <Search size={11} className="pointer-events-none absolute left-2 text-[#555F68]" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter all codes (e.g. ACC, SIM, CT)..."
+                className="h-7 w-52 border border-[#B8C4CC] bg-white pl-6 pr-6 text-[11px] focus:outline-none focus:border-[#2454D7]"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  title="Clear filter"
+                  className="absolute right-1.5 text-[#555F68] hover:text-[#111827]"
+                >
+                  <X size={11} />
+                </button>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="flex items-center gap-1 text-[11px] font-medium text-[#2454D7] hover:underline"
+          >
+            {open ? "Hide Legend" : "Show Legend"}
+            {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
+        </div>
+      </div>
 
       {open && (
         <div className="grid gap-3 border-t border-[#D9D9D9] p-3 md:grid-cols-3">
           {/* 1. Badges & Status */}
           <div>
             <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#555F68]">
-              Cell Badges &amp; Status
+              Cell Badges &amp; Status ({filteredBadges.length})
             </p>
             <div className="space-y-1">
-              {BADGE_LEGEND.map((b) => (
-                <div key={b.code} className="flex items-center gap-2">
-                  <span className={`inline-block w-11 rounded px-1.5 py-0.5 text-center text-[9px] font-bold ${b.cls}`}>
-                    {b.code}
-                  </span>
-                  <span className="text-[11px] text-[#374151]">{b.label}</span>
-                </div>
-              ))}
+              {filteredBadges.length === 0 ? (
+                <p className="text-[11px] text-[#555F68]">No matching badges.</p>
+              ) : (
+                filteredBadges.map((b) => (
+                  <div key={b.code} className="flex items-center gap-2">
+                    <span className={`inline-block w-11 rounded px-1.5 py-0.5 text-center text-[9px] font-bold ${b.cls}`}>
+                      {b.code}
+                    </span>
+                    <span className="text-[11px] text-[#374151]">{b.label}</span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
           {/* 2. Subject Short Codes */}
           <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#555F68]">
-              Subject Short Codes ({subjects.length})
-            </p>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#555F68]">
+                Subject Codes ({filteredSubjects.length}/{subjects.length})
+              </p>
+              <input
+                type="text"
+                value={subjectFilter}
+                onChange={(e) => setSubjectFilter(e.target.value)}
+                placeholder="e.g. ACC"
+                className="h-6 w-28 border border-[#B8C4CC] bg-white px-1.5 text-[10px] focus:outline-none focus:border-[#2454D7]"
+              />
+            </div>
             <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
-              {subjects.length === 0 ? (
-                <p className="text-[11px] text-[#555F68]">No subjects loaded.</p>
+              {filteredSubjects.length === 0 ? (
+                <p className="text-[11px] text-[#555F68]">No matching subjects.</p>
               ) : (
-                subjects.map((s) => {
+                filteredSubjects.map((s) => {
                   const color = state.customSubjectColors[s.id] ?? s.color ?? "#2563EB";
                   return (
                     <div key={s.id} className="flex items-center gap-2">
@@ -111,14 +188,23 @@ export function TimetableLegend({
 
           {/* 3. Teacher Codes */}
           <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#555F68]">
-              Teacher Codes ({teachersWithCodes.length})
-            </p>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#555F68]">
+                Teacher Codes ({filteredTeachers.length}/{teachersWithCodes.length})
+              </p>
+              <input
+                type="text"
+                value={teacherFilter}
+                onChange={(e) => setTeacherFilter(e.target.value)}
+                placeholder="e.g. SIM"
+                className="h-6 w-28 border border-[#B8C4CC] bg-white px-1.5 text-[10px] focus:outline-none focus:border-[#2454D7]"
+              />
+            </div>
             <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
-              {teachersWithCodes.length === 0 ? (
-                <p className="text-[11px] text-[#555F68]">No teacher codes loaded.</p>
+              {filteredTeachers.length === 0 ? (
+                <p className="text-[11px] text-[#555F68]">No matching teacher codes.</p>
               ) : (
-                teachersWithCodes.map((t) => {
+                filteredTeachers.map((t) => {
                   const code = t.alphaCode ?? t.numericCode ?? t.employeeCode ?? "—";
                   return (
                     <div key={t.id} className="flex items-center gap-2">

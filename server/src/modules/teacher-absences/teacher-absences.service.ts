@@ -20,11 +20,19 @@ function requireSchool(scope: SchoolScope): string {
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export const teacherAbsencesService = {
-  list: async (scope: SchoolScope, date?: string) => {
+  list: async (
+    scope: SchoolScope,
+    date?: string,
+    auth?: { userId: string; role: string },
+  ) => {
     const schoolId = requireSchool(scope);
     const prisma = await getPrisma();
+    const isTeacher = auth?.role === "Teacher" || auth?.role === "PersonalTeacher";
     const where: Record<string, unknown> = { schoolId, isCancelled: false };
     if (date) where.absenceDate = new Date(date);
+    if (isTeacher && auth?.userId) {
+      where.teacher = { userId: auth.userId };
+    }
     return prisma.teacherAbsence.findMany({
       where,
       include: {
@@ -102,7 +110,15 @@ export const teacherAbsencesService = {
     const prisma = await getPrisma();
     const existing = await prisma.teacherAbsence.findFirst({ where: { id, schoolId } });
     if (!existing) throw new ApiError(404, "NOT_FOUND", "Absence not found.");
-    return prisma.teacherAbsence.update({ where: { id }, data: { isCancelled: true } });
+    return prisma.$transaction(async (tx) => {
+      await tx.substitution.deleteMany({
+        where: { absenceId: id, schoolId },
+      });
+      return tx.teacherAbsence.update({
+        where: { id },
+        data: { isCancelled: true },
+      });
+    });
   },
 
   findAffectedSchedules: async (absenceId: string, scope: SchoolScope) => {

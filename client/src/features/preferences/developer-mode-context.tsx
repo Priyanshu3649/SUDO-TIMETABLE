@@ -1,26 +1,42 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/features/auth/auth-context";
+import { apiRequest } from "@/lib/api";
 
 export type ViewMode = "user" | "developer";
+
+export type FontSizePreset = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
+
+export const FONT_SIZE_PX: Record<FontSizePreset, string> = {
+  xs: "13px",
+  sm: "14.5px",
+  md: "16px",
+  lg: "18px",
+  xl: "20px",
+  "2xl": "22px",
+};
 
 export interface DeveloperLayoutState {
   viewMode: ViewMode;
   sidebarWidth: number;
   rightPanelWidth: number;
   dashboardSplitPct: number;
+  fieldSize: "compact" | "normal" | "large";
+  fontSize: FontSizePreset;
   cellPadding: "compact" | "normal" | "spacious";
+  accentColor: string;
   customSubjectColors: Record<string, string>;
 }
-
-const STORAGE_KEY = "sudo-timetable.dev-layout";
 
 const DEFAULT_STATE: DeveloperLayoutState = {
   viewMode: "user",
   sidebarWidth: 192,
   rightPanelWidth: 240,
   dashboardSplitPct: 50,
+  fieldSize: "normal",
+  fontSize: "md",
   cellPadding: "normal",
+  accentColor: "#2454D7",
   customSubjectColors: {},
 };
 
@@ -34,8 +50,12 @@ interface DeveloperModeContextValue {
   setSidebarWidth: (width: number) => void;
   setRightPanelWidth: (width: number) => void;
   setDashboardSplitPct: (pct: number) => void;
+  setFieldSize: (size: DeveloperLayoutState["fieldSize"]) => void;
+  setFontSize: (size: DeveloperLayoutState["fontSize"]) => void;
   setCellPadding: (padding: DeveloperLayoutState["cellPadding"]) => void;
+  setAccentColor: (color: string) => void;
   setCustomSubjectColor: (subjectId: string, color: string) => void;
+  applyExternalPreferences: (prefs: Record<string, unknown>) => void;
   resetLayout: () => void;
 }
 
@@ -43,29 +63,74 @@ const DeveloperModeContext = createContext<DeveloperModeContextValue | null>(nul
 
 export function DeveloperModeProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const canUseDeveloperView =
-    user?.role === "PlatformAdmin" || user?.role === "SuperAdmin";
+  const canUseDeveloperView = Boolean(user);
+  const storageKey = `sudo-timetable.user-layout.${user?.id ?? "guest"}`;
 
   const [customizerOpen, setCustomizerOpen] = useState(false);
-  const [state, setState] = useState<DeveloperLayoutState>(() => {
+  const [state, setState] = useState<DeveloperLayoutState>(DEFAULT_STATE);
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Load local + server preferences whenever user changes
+  useEffect(() => {
+    let loaded = DEFAULT_STATE;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(storageKey);
       if (raw) {
-        return { ...DEFAULT_STATE, ...(JSON.parse(raw) as Partial<DeveloperLayoutState>) };
+        loaded = { ...DEFAULT_STATE, ...(JSON.parse(raw) as Partial<DeveloperLayoutState>) };
       }
     } catch {
       // ignore storage errors
     }
-    return DEFAULT_STATE;
-  });
+    setState(loaded);
 
+    if (!user?.id) return;
+    apiRequest<Partial<DeveloperLayoutState>>("/api/auth/preferences")
+      .then((serverPrefs) => {
+        if (serverPrefs && Object.keys(serverPrefs).length > 0) {
+          setState((prev) => ({
+            ...prev,
+            ...serverPrefs,
+            customSubjectColors: {
+              ...prev.customSubjectColors,
+              ...(serverPrefs.customSubjectColors ?? {}),
+            },
+          }));
+        }
+      })
+      .catch(() => {
+        // ignore if offline or unauthenticated
+      });
+  }, [storageKey, user?.id]);
+
+  // Persist to localStorage + apply root CSS variables
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
       // ignore storage errors
     }
-  }, [state]);
+    const root = document.documentElement.style;
+    const fieldPx = state.fieldSize === "compact" ? "28px" : state.fieldSize === "large" ? "40px" : "32px";
+    const fontPx = FONT_SIZE_PX[state.fontSize] ?? "16px";
+    root.fontSize = fontPx;
+    root.setProperty("--ui-field-height", fieldPx);
+    root.setProperty("--ui-font-size", fontPx);
+    root.setProperty("--ui-accent", state.accentColor || "#2454D7");
+  }, [state, storageKey]);
+
+  const persistToServer = useCallback(
+    (patch: Partial<DeveloperLayoutState>) => {
+      if (!user?.id) return;
+      if (syncTimer.current) clearTimeout(syncTimer.current);
+      syncTimer.current = setTimeout(() => {
+        apiRequest("/api/auth/preferences", {
+          method: "PUT",
+          body: JSON.stringify(patch),
+        }).catch(() => {});
+      }, 300);
+    },
+    [user?.id],
+  );
 
   const isDeveloperView = canUseDeveloperView && state.viewMode === "developer";
 
@@ -73,33 +138,93 @@ export function DeveloperModeProvider({ children }: { children: ReactNode }) {
     (viewMode: ViewMode) => {
       if (!canUseDeveloperView) return;
       setState((prev) => ({ ...prev, viewMode }));
+      persistToServer({ viewMode });
     },
-    [canUseDeveloperView],
+    [canUseDeveloperView, persistToServer],
   );
 
-  const setSidebarWidth = useCallback((sidebarWidth: number) => {
-    const clamped = Math.max(140, Math.min(420, Math.round(sidebarWidth)));
-    setState((prev) => ({ ...prev, sidebarWidth: clamped }));
-  }, []);
+  const setSidebarWidth = useCallback(
+    (sidebarWidth: number) => {
+      const clamped = Math.max(140, Math.min(420, Math.round(sidebarWidth)));
+      setState((prev) => ({ ...prev, sidebarWidth: clamped }));
+      persistToServer({ sidebarWidth: clamped });
+    },
+    [persistToServer],
+  );
 
-  const setRightPanelWidth = useCallback((rightPanelWidth: number) => {
-    const clamped = Math.max(180, Math.min(460, Math.round(rightPanelWidth)));
-    setState((prev) => ({ ...prev, rightPanelWidth: clamped }));
-  }, []);
+  const setRightPanelWidth = useCallback(
+    (rightPanelWidth: number) => {
+      const clamped = Math.max(180, Math.min(460, Math.round(rightPanelWidth)));
+      setState((prev) => ({ ...prev, rightPanelWidth: clamped }));
+      persistToServer({ rightPanelWidth: clamped });
+    },
+    [persistToServer],
+  );
 
-  const setDashboardSplitPct = useCallback((dashboardSplitPct: number) => {
-    const clamped = Math.max(25, Math.min(75, Math.round(dashboardSplitPct)));
-    setState((prev) => ({ ...prev, dashboardSplitPct: clamped }));
-  }, []);
+  const setDashboardSplitPct = useCallback(
+    (dashboardSplitPct: number) => {
+      const clamped = Math.max(25, Math.min(75, Math.round(dashboardSplitPct)));
+      setState((prev) => ({ ...prev, dashboardSplitPct: clamped }));
+      persistToServer({ dashboardSplitPct: clamped });
+    },
+    [persistToServer],
+  );
 
-  const setCellPadding = useCallback((cellPadding: DeveloperLayoutState["cellPadding"]) => {
-    setState((prev) => ({ ...prev, cellPadding }));
-  }, []);
+  const setFieldSize = useCallback(
+    (fieldSize: DeveloperLayoutState["fieldSize"]) => {
+      setState((prev) => ({ ...prev, fieldSize }));
+      persistToServer({ fieldSize });
+    },
+    [persistToServer],
+  );
 
-  const setCustomSubjectColor = useCallback((subjectId: string, color: string) => {
+  const setFontSize = useCallback(
+    (fontSize: DeveloperLayoutState["fontSize"]) => {
+      setState((prev) => ({ ...prev, fontSize }));
+      persistToServer({ fontSize });
+    },
+    [persistToServer],
+  );
+
+  const setCellPadding = useCallback(
+    (cellPadding: DeveloperLayoutState["cellPadding"]) => {
+      setState((prev) => ({ ...prev, cellPadding }));
+      persistToServer({ cellPadding });
+    },
+    [persistToServer],
+  );
+
+  const setAccentColor = useCallback(
+    (accentColor: string) => {
+      setState((prev) => ({ ...prev, accentColor }));
+      persistToServer({ accentColor });
+    },
+    [persistToServer],
+  );
+
+  const setCustomSubjectColor = useCallback(
+    (subjectId: string, color: string) => {
+      setState((prev) => {
+        const nextColors = { ...prev.customSubjectColors, [subjectId]: color };
+        persistToServer({ customSubjectColors: nextColors });
+        return { ...prev, customSubjectColors: nextColors };
+      });
+    },
+    [persistToServer],
+  );
+
+  const applyExternalPreferences = useCallback((prefs: Record<string, unknown>) => {
+    if (Object.keys(prefs).length === 0) {
+      setState((prev) => ({ ...DEFAULT_STATE, viewMode: prev.viewMode }));
+      return;
+    }
     setState((prev) => ({
       ...prev,
-      customSubjectColors: { ...prev.customSubjectColors, [subjectId]: color },
+      ...(prefs as Partial<DeveloperLayoutState>),
+      customSubjectColors: {
+        ...prev.customSubjectColors,
+        ...((prefs.customSubjectColors as Record<string, string> | undefined) ?? {}),
+      },
     }));
   }, []);
 
@@ -108,7 +233,10 @@ export function DeveloperModeProvider({ children }: { children: ReactNode }) {
       ...DEFAULT_STATE,
       viewMode: prev.viewMode,
     }));
-  }, []);
+    if (user?.id) {
+      apiRequest("/api/auth/preferences", { method: "DELETE" }).catch(() => {});
+    }
+  }, [user?.id]);
 
   return (
     <DeveloperModeContext.Provider
@@ -122,8 +250,12 @@ export function DeveloperModeProvider({ children }: { children: ReactNode }) {
         setSidebarWidth,
         setRightPanelWidth,
         setDashboardSplitPct,
+        setFieldSize,
+        setFontSize,
         setCellPadding,
+        setAccentColor,
         setCustomSubjectColor,
+        applyExternalPreferences,
         resetLayout,
       }}
     >
@@ -145,8 +277,12 @@ export function useDeveloperMode(): DeveloperModeContextValue {
       setSidebarWidth: () => {},
       setRightPanelWidth: () => {},
       setDashboardSplitPct: () => {},
+      setFieldSize: () => {},
+      setFontSize: () => {},
       setCellPadding: () => {},
+      setAccentColor: () => {},
       setCustomSubjectColor: () => {},
+      applyExternalPreferences: () => {},
       resetLayout: () => {},
     };
   }

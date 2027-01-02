@@ -29,19 +29,22 @@ export const ProfilePage = () => {
   const user = currentUser.data ?? auth.user;
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-normal">Profile</h1>
-        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Account identity and role information for the current session.
+    <div className="space-y-4">
+      <div
+        className="border border-[#1E3A5F] px-4 py-2.5 text-white"
+        style={{ backgroundColor: "var(--ui-accent, #1E3A5F)" }}
+      >
+        <h1 className="text-sm font-bold uppercase tracking-wider">Account Profile &amp; Preferences</h1>
+        <p className="text-xs text-blue-100">
+          Identity, role, 2-factor authentication, and personal workspace customization.
         </p>
-      </section>
+      </div>
 
-      <Card>
-        <CardHeader>
+      <Card className="rounded-sm border-[#B8C4CC] bg-white shadow-none">
+        <CardHeader className="border-b border-[#D9D9D9] bg-[#EAF4F6] py-3">
           <div className="flex items-center gap-4">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-muted">
-              <UserCircle aria-hidden="true" size={28} />
+            <span className="flex h-12 w-12 items-center justify-center rounded-sm border border-[#B8C4CC] bg-[#1E3A5F] text-white">
+              <UserCircle aria-hidden="true" size={26} />
             </span>
             <div className="min-w-0">
               {currentUser.isLoading && !user ? (
@@ -60,27 +63,27 @@ export const ProfilePage = () => {
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-4">
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-border bg-background p-4">
-              <div className="mb-2 flex items-center gap-2 text-sm font-medium">
-                <Mail aria-hidden="true" size={16} />
+            <div className="rounded-sm border border-[#B8C4CC] bg-[#F9FBFD] p-3">
+              <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1E3A5F]">
+                <Mail aria-hidden="true" size={14} />
                 Email
               </div>
-              <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
+              <p className="truncate text-xs text-[#111827]">{user?.email}</p>
             </div>
-            <div className="rounded-xl border border-border bg-background p-4">
-              <div className="mb-2 flex items-center gap-2 text-sm font-medium">
-                <Shield aria-hidden="true" size={16} />
+            <div className="rounded-sm border border-[#B8C4CC] bg-[#F9FBFD] p-3">
+              <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1E3A5F]">
+                <Shield aria-hidden="true" size={14} />
                 Role
               </div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs text-[#111827]">
                 {formatWorkspaceRole(activeWorkspaceRole)}
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-background p-4">
-              <p className="text-sm font-medium">Status</p>
-              <p className="mt-2 text-sm text-muted-foreground">
+            <div className="rounded-sm border border-[#B8C4CC] bg-[#F9FBFD] p-3">
+              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[#1E3A5F]">Status</p>
+              <p className="text-xs text-[#111827]">
                 {user?.isActive ? "Active" : "Inactive"}
               </p>
             </div>
@@ -427,6 +430,28 @@ function SecurityAndMfaCard() {
   const [mfaSecret, setMfaSecret] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
   const [locale, setLocale] = useState("en");
+  const [otpChannel, setOtpChannel] = useState<"off" | "email" | "whatsapp">("off");
+
+  const { data: userPrefs } = useQuery({
+    queryKey: ["user-ui-prefs"],
+    queryFn: () => apiRequest<{ mfaChannel?: "off" | "email" | "whatsapp" }>("/api/auth/preferences"),
+  });
+
+  useEffect(() => {
+    if (userPrefs?.mfaChannel) setOtpChannel(userPrefs.mfaChannel);
+  }, [userPrefs?.mfaChannel]);
+
+  const saveOtpChannel = async (channel: "off" | "email" | "whatsapp") => {
+    setOtpChannel(channel);
+    await apiRequest("/api/auth/preferences", {
+      method: "PUT",
+      body: JSON.stringify({ mfaChannel: channel }),
+    });
+    showToast({
+      title: channel === "off" ? "Login OTP 2FA disabled" : `Login OTP 2FA set to ${channel === "whatsapp" ? "WhatsApp" : "Email"}`,
+      variant: "success",
+    });
+  };
 
   const { data: mfaStatus } = useQuery({
     queryKey: ["mfa-status"],
@@ -484,6 +509,25 @@ function SecurityAndMfaCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+          <div>
+            <p className="font-medium">Login Verification Code (Email / WhatsApp 2FA)</p>
+            <p className="text-xs text-muted-foreground">
+              Require a 6-digit OTP sent to your email or WhatsApp before signing in.
+            </p>
+          </div>
+          <select
+            aria-label="Login 2FA Method"
+            value={otpChannel}
+            onChange={(e) => void saveOtpChannel(e.target.value as "off" | "email" | "whatsapp")}
+            className="h-9 rounded-md border border-input bg-background px-3 text-xs"
+          >
+            <option value="off">Off (Password only)</option>
+            <option value="email">Email OTP</option>
+            <option value="whatsapp">WhatsApp OTP</option>
+          </select>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-medium">Two-Factor Authentication (TOTP)</p>

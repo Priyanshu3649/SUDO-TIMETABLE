@@ -5,12 +5,20 @@ import { z } from "zod";
 
 import { env } from "../../config/env.js";
 import { getPrisma } from "../../config/prisma.js";
+import {
+  getUserUiPreferences,
+  resetUserUiPreferences,
+  saveUserUiPreferences,
+  userUiPreferencesSchema,
+} from "./user-prefs.store.js";
 import { requireAuth } from "../../middleware/auth.middleware.js";
 import { sendEmailNotification } from "../notifications/delivery.service.js";
 import { ApiError } from "../../utils/api-error.js";
 import { asyncHandler } from "../../utils/async-handler.js";
 import { sendData } from "../../utils/http-response.js";
 import { authRateLimiter } from "./auth.rate-limit.js";
+import { authService } from "./auth.service.js";
+import { verifyLoginOtp } from "./login-otp.service.js";
 import {
   currentUserController,
   exchangeGoogleRedirectCodeController,
@@ -62,6 +70,33 @@ const renderPasswordResetEmail = (resetUrl: string): string => `<!doctype html>
 </html>`;
 
 authRouter.post("/login", authRateLimiter, loginWithEmailController);
+authRouter.post(
+  "/login/verify-otp",
+  authRateLimiter,
+  asyncHandler(async (request, response) => {
+    const { otpChallengeId, code } = z
+      .object({
+        otpChallengeId: z.string().uuid(),
+        code: z.string().trim().min(4).max(10),
+      })
+      .parse(request.body);
+    const userId = verifyLoginOtp(otpChallengeId, code);
+    const session = await authService.issueSessionForUser(userId);
+    const prisma = await getPrisma();
+    await prisma.loginActivity
+      .create({
+        data: {
+          userId: session.user.id,
+          email: session.user.email,
+          ipAddress: request.ip ?? null,
+          userAgent: request.get("user-agent")?.slice(0, 250) ?? null,
+          status: "Success",
+        },
+      })
+      .catch(() => {});
+    sendData(response, request, session);
+  }),
+);
 authRouter.post("/google", authRateLimiter, loginWithGoogleController);
 authRouter.get("/google/start", authRateLimiter, startGoogleRedirectController);
 authRouter.get("/google/callback", googleRedirectCallbackController);
@@ -430,5 +465,37 @@ authRouter.post(
       data: { mfaEnabled: false, mfaSecret: null },
     });
     sendData(response, request, { mfaEnabled: false });
+  }),
+);
+
+// ── Per-User UI & Workspace Customizations ───────────────────────────────────
+authRouter.get(
+  "/preferences",
+  requireAuth,
+  asyncHandler(async (request, response) => {
+    if (!request.auth) throw new ApiError(401, "AUTH_REQUIRED", "Authentication required.");
+    const prefs = await getUserUiPreferences(request.auth.userId);
+    sendData(response, request, prefs);
+  }),
+);
+
+authRouter.put(
+  "/preferences",
+  requireAuth,
+  asyncHandler(async (request, response) => {
+    if (!request.auth) throw new ApiError(401, "AUTH_REQUIRED", "Authentication required.");
+    const patch = userUiPreferencesSchema.parse(request.body);
+    const updated = await saveUserUiPreferences(request.auth.userId, patch);
+    sendData(response, request, updated);
+  }),
+);
+
+authRouter.delete(
+  "/preferences",
+  requireAuth,
+  asyncHandler(async (request, response) => {
+    if (!request.auth) throw new ApiError(401, "AUTH_REQUIRED", "Authentication required.");
+    const cleared = await resetUserUiPreferences(request.auth.userId);
+    sendData(response, request, cleared);
   }),
 );

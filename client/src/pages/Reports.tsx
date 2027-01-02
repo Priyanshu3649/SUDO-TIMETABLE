@@ -84,11 +84,11 @@ export function ReportsPage() {
         )
         .join("\n");
     } else if (reportType === "rooms") {
-      header = "RoomNumber,Type,Capacity,ScheduledPeriods,UtilizationPct\n";
+      header = "RoomNumber,Type,OccupiedSeats,Capacity,ScheduledPeriods,OccupancyPct\n";
       body = rooms
         .map(
           (r) =>
-            `"${r.roomNumber}","${r.roomType}",${r.capacity},${r.scheduledPeriods},${r.utilizationPct}%`,
+            `"${r.roomNumber}","${r.roomType}",${r.occupiedSeats ?? 0},${r.capacity},${r.scheduledPeriods},${r.utilizationPct}%`,
         )
         .join("\n");
     } else {
@@ -146,15 +146,17 @@ export function ReportsPage() {
     id: string;
     roomNumber: string;
     roomType: string;
+    occupiedSeats: string;
     capacity: string;
     scheduledPeriods: string;
     utilizationPct: string;
   }>[] = [
     { key: "roomNumber", header: "Room" },
     { key: "roomType", header: "Type" },
+    { key: "occupiedSeats", header: "Occupied Seats" },
     { key: "capacity", header: "Capacity" },
     { key: "scheduledPeriods", header: "Scheduled Periods" },
-    { key: "utilizationPct", header: "Utilization %" },
+    { key: "utilizationPct", header: "Occupancy %" },
   ];
 
   return (
@@ -324,12 +326,13 @@ export function ReportsPage() {
 
         {reportType === "rooms" && (
           <DataGrid
-            title={`Room Utilization Report (${periodLabel})`}
+            title={`Room Occupancy Report (${periodLabel})`}
             columns={roomColumns}
             rows={rooms.map((r) => ({
               id: r.id,
               roomNumber: r.roomNumber,
               roomType: r.roomType,
+              occupiedSeats: String(r.occupiedSeats ?? 0),
               capacity: String(r.capacity),
               scheduledPeriods: String(r.scheduledPeriods),
               utilizationPct: `${r.utilizationPct}%`,

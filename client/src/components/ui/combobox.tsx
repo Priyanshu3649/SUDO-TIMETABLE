@@ -27,7 +27,7 @@ interface ComboboxProps {
 }
 
 const DEFAULT_INPUT_CLASS =
-  "h-8 w-full border border-[#B8C4CC] bg-white pl-2 pr-6 text-xs disabled:bg-[#E5E7EB] focus:outline-none focus:border-[#2454D7]";
+  "min-h-[44px] md:min-h-0 md:h-8 w-full border border-[#B8C4CC] bg-white pl-2 pr-6 text-base md:text-xs disabled:bg-[#E5E7EB] focus:outline-none focus:border-[#2454D7]";
 
 /**
  * Typable single-select with a filtered dropdown of related results.

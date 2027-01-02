@@ -7,6 +7,8 @@ import { createWorkspaceWhere } from "../../utils/school-scope.js";
 export const analyticsRouter = Router();
 analyticsRouter.use(authenticateJwtMiddleware);
 
+const isTeacherRole = (role?: string) => role === "Teacher" || role === "PersonalTeacher";
+
 // Legacy /summary endpoint (keep for backwards compat)
 analyticsRouter.get("/summary", async (req, res, next) => {
   try {
@@ -31,6 +33,72 @@ analyticsRouter.get("/dashboard", async (req, res, next) => {
     const scope = getSchoolScopeFromRequest(req);
     const sid = scope.schoolId;
     const today = new Date(); today.setHours(0, 0, 0, 0);
+
+    if (isTeacherRole(req.auth?.role)) {
+      const teacher = await prisma.teacher.findFirst({
+        where: { userId: req.auth!.userId, ...(sid ? { schoolId: sid } : {}) },
+        select: { id: true },
+      });
+      if (!teacher) {
+        res.json({
+          data: {
+            teachers: 0, classes: 0, subjects: 0, rooms: 0, scheduledPeriods: 0,
+            absencesToday: 0, substitutionsAssigned: 0, pendingSubstitutions: 0,
+            unresolvedSubstitutions: 0, pendingApprovals: 0, publishedTimetables: 0,
+            isTeacherView: true,
+          },
+        });
+        return;
+      }
+      const [mySchedules, absencesToday, substitutionsAssigned, pendingSubstitutions, pendingApprovals] =
+        await Promise.all([
+          prisma.schedule.findMany({
+            where: { ...(sid ? { schoolId: sid } : {}), teacherId: teacher.id, status: "Published" },
+            select: { classId: true, subjectId: true, roomId: true },
+          }),
+          prisma.teacherAbsence.count({
+            where: { ...(sid ? { schoolId: sid } : {}), teacherId: teacher.id, absenceDate: today, isCancelled: false },
+          }),
+          prisma.substitution.count({
+            where: {
+              ...(sid ? { schoolId: sid } : {}),
+              substitutionDate: today,
+              status: "Assigned",
+              OR: [{ originalTeacherId: teacher.id }, { substituteTeacherId: teacher.id }],
+            },
+          }),
+          prisma.substitution.count({
+            where: {
+              ...(sid ? { schoolId: sid } : {}),
+              status: "Pending",
+              originalTeacherId: teacher.id,
+            },
+          }),
+          prisma.scheduleRequest.count({
+            where: { ...(sid ? { schoolId: sid } : {}), teacherId: teacher.id, requestStatus: "Pending" },
+          }),
+        ]);
+      const distinctClasses = new Set(mySchedules.map((s) => s.classId));
+      const distinctSubjects = new Set(mySchedules.map((s) => s.subjectId));
+      const distinctRooms = new Set(mySchedules.map((s) => s.roomId).filter(Boolean));
+      res.json({
+        data: {
+          teachers: 1,
+          classes: distinctClasses.size,
+          subjects: distinctSubjects.size,
+          rooms: distinctRooms.size,
+          scheduledPeriods: mySchedules.length,
+          absencesToday,
+          substitutionsAssigned,
+          pendingSubstitutions,
+          unresolvedSubstitutions: 0,
+          pendingApprovals,
+          publishedTimetables: distinctClasses.size,
+          isTeacherView: true,
+        },
+      });
+      return;
+    }
 
     const [teachers, classes, subjects, rooms, scheduledPeriods,
       absencesToday, substitutionsAssigned, pendingSubstitutions,
@@ -58,7 +126,10 @@ analyticsRouter.get("/teacher-workload", async (req, res, next) => {
     const scope = getSchoolScopeFromRequest(req);
     const sid = scope.schoolId;
     const teachers = await prisma.teacher.findMany({
-      where: sid ? { schoolId: sid } : {},
+      where: {
+        ...(sid ? { schoolId: sid } : {}),
+        ...(isTeacherRole(req.auth?.role) ? { userId: req.auth!.userId } : {}),
+      },
       select: { id: true, fullName: true, department: true, employeeCode: true, numericCode: true, alphaCode: true,
         _count: { select: { schedules: { where: { status: "Published" } }, originalSubstitutions: true, substituteSubstitutions: { where: { status: { in: ["Assigned", "Completed"] } } } } } },
     });
@@ -71,12 +142,65 @@ analyticsRouter.get("/room-utilization", async (req, res, next) => {
     const prisma = await getPrisma();
     const scope = getSchoolScopeFromRequest(req);
     const sid = scope.schoolId;
-    const rooms = await prisma.room.findMany({ where: sid ? { schoolId: sid } : {} });
-    const totalSlots = await prisma.schedule.count({ where: { ...(sid ? { schoolId: sid } : {}), status: "Published" } });
-    const data = await Promise.all(rooms.map(async r => {
-      const used = await prisma.schedule.count({ where: { ...(sid ? { schoolId: sid } : {}), roomId: r.id, status: "Published" } });
-      return { ...r, scheduledPeriods: used, utilizationPct: totalSlots > 0 ? Math.round(used / totalSlots * 100) : 0 };
-    }));
+    let teacherRoomIds: string[] | null = null;
+    if (isTeacherRole(req.auth?.role)) {
+      const myScheds = await prisma.schedule.findMany({
+        where: { ...(sid ? { schoolId: sid } : {}), status: "Published", teacher: { userId: req.auth!.userId }, roomId: { not: null } },
+        select: { roomId: true },
+      });
+      teacherRoomIds = Array.from(new Set(myScheds.map((s) => s.roomId!).filter(Boolean)));
+    }
+    const rooms = await prisma.room.findMany({
+      where: {
+        ...(sid ? { schoolId: sid } : {}),
+        ...(teacherRoomIds ? { id: { in: teacherRoomIds } } : {}),
+      },
+    });
+
+    const studentCounts = await prisma.student.groupBy({
+      by: ["classId"],
+      where: { ...(sid ? { schoolId: sid } : {}), isActive: true, classId: { not: null } },
+      _count: { _all: true },
+    });
+    const studentsByClass = new Map<string, number>();
+    for (const row of studentCounts) {
+      if (row.classId) studentsByClass.set(row.classId, row._count._all);
+    }
+
+    const schedules = await prisma.schedule.findMany({
+      where: { ...(sid ? { schoolId: sid } : {}), status: "Published", roomId: { not: null } },
+      select: { roomId: true, classId: true },
+    });
+    const classesByRoom = new Map<string, Set<string>>();
+    const periodCountByRoom = new Map<string, number>();
+    for (const s of schedules) {
+      if (!s.roomId) continue;
+      periodCountByRoom.set(s.roomId, (periodCountByRoom.get(s.roomId) ?? 0) + 1);
+      const set = classesByRoom.get(s.roomId) ?? new Set<string>();
+      set.add(s.classId);
+      classesByRoom.set(s.roomId, set);
+    }
+
+    const data = rooms.map((r) => {
+      const used = periodCountByRoom.get(r.id) ?? 0;
+      const clsSet = classesByRoom.get(r.id);
+      let occupiedSeats = 0;
+      if (clsSet && clsSet.size > 0) {
+        let sum = 0;
+        for (const cid of clsSet) {
+          sum += studentsByClass.get(cid) ?? 0;
+        }
+        occupiedSeats = Math.round(sum / clsSet.size);
+      }
+      const utilizationPct =
+        r.capacity > 0 ? Math.min(100, Math.round((occupiedSeats / r.capacity) * 100)) : 0;
+      return {
+        ...r,
+        scheduledPeriods: used,
+        occupiedSeats,
+        utilizationPct,
+      };
+    });
     res.json({ data });
   } catch (e) { next(e); }
 });
@@ -87,7 +211,10 @@ analyticsRouter.get("/substitution-fairness", async (req, res, next) => {
     const scope = getSchoolScopeFromRequest(req);
     const sid = scope.schoolId;
     const teachers = await prisma.teacher.findMany({
-      where: sid ? { schoolId: sid } : {},
+      where: {
+        ...(sid ? { schoolId: sid } : {}),
+        ...(isTeacherRole(req.auth?.role) ? { userId: req.auth!.userId } : {}),
+      },
       select: { id: true, fullName: true, department: true, numericCode: true, alphaCode: true },
     });
     const now = new Date();

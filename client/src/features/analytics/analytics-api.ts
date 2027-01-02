@@ -31,6 +31,7 @@ export interface RoomUtilization {
   roomNumber: string;
   roomType: string;
   capacity: number;
+  occupiedSeats: number;
   scheduledPeriods: number;
   utilizationPct: number;
 }

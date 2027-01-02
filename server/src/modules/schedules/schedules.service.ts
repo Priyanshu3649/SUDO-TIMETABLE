@@ -240,18 +240,23 @@ const resolveNextTeachingSlotId = async (
 };
 
 export const schedulesService = {
-  listSchedules: async ({
-    classId,
-    dayOfWeek,
-    limit,
-    offset,
-    roomId,
-    subjectId,
-    status,
-    teacherId,
-    timeSlotId,
-  }: ScheduleListQueryInput, scope: SchoolScope) => {
+  listSchedules: async (
+    {
+      classId,
+      dayOfWeek,
+      limit,
+      offset,
+      roomId,
+      subjectId,
+      status,
+      teacherId,
+      timeSlotId,
+    }: ScheduleListQueryInput,
+    scope: SchoolScope,
+    auth?: { userId: string; role: string },
+  ) => {
     const prisma = await getPrisma();
+    const isTeacher = auth?.role === "Teacher" || auth?.role === "PersonalTeacher";
 
     return prisma.schedule.findMany({
       where: {
@@ -270,6 +275,22 @@ export const schedulesService = {
                 userId: scope.ownerId ?? emptyUuid,
               },
             }),
+        ...(isTeacher && auth?.userId
+          ? {
+              OR: [
+                { teacher: { userId: auth.userId } },
+                {
+                  class: {
+                    OR: [
+                      { classTeacher: { userId: auth.userId } },
+                      { schedules: { some: { teacher: { userId: auth.userId } } } },
+                      { teacherAssignments: { some: { teacher: { userId: auth.userId } } } },
+                    ],
+                  },
+                },
+              ],
+            }
+          : {}),
       },
       orderBy: [
         { dayOfWeek: "asc" },

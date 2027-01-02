@@ -14,6 +14,8 @@ import {
   refreshTokenSchema,
 } from "./auth.schemas.js";
 import { authService } from "./auth.service.js";
+import { issueLoginOtp } from "./login-otp.service.js";
+import { getUserUiPreferences } from "./user-prefs.store.js";
 import {
   createGoogleAuthorizationUrl,
   verifyGoogleAuthorizationCode,
@@ -53,6 +55,21 @@ export const loginWithEmailController: RequestHandler = asyncHandler(
       const result = await authService.loginWithEmail(input);
       const { getPrisma } = await import("../../config/prisma.js");
       const prisma = await getPrisma();
+
+      const prefs = await getUserUiPreferences(result.user.id).catch(() => ({ mfaChannel: undefined }));
+      if (prefs.mfaChannel === "email" || prefs.mfaChannel === "whatsapp") {
+        // Revoke the temporary refresh token just created until OTP is verified
+        await authService.logout({ refreshToken: result.refreshToken }).catch(() => {});
+        const otpChallenge = await issueLoginOtp({
+          userId: result.user.id,
+          email: result.user.email,
+          phone: result.user.phone,
+          preferredChannel: prefs.mfaChannel,
+        });
+        sendData(response, request, otpChallenge);
+        return;
+      }
+
       await prisma.loginActivity.create({
         data: {
           userId: result.user.id,

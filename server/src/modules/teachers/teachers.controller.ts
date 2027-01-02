@@ -9,7 +9,11 @@ import { teachersService } from "./teachers.service.js";
 export const listTeachersController: RequestHandler = asyncHandler(
   async (request, response) => {
     const query = listQuerySchema.parse(request.query);
-    const teachers = await teachersService.listTeachers(query, getSchoolScopeFromRequest(request));
+    const teachers = await teachersService.listTeachers(
+      query,
+      getSchoolScopeFromRequest(request),
+      request.auth ? { userId: request.auth.userId, role: request.auth.role } : undefined,
+    );
 
     sendData(response, request, teachers);
   },

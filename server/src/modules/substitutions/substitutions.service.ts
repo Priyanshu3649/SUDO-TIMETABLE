@@ -36,11 +36,27 @@ export const substitutionsService = {
     });
   },
 
-  listByDate: async (date: string, scope: SchoolScope) => {
+  listByDate: async (
+    date: string,
+    scope: SchoolScope,
+    auth?: { userId: string; role: string },
+  ) => {
     const schoolId = requireSchool(scope);
     const prisma = await getPrisma();
+    const isTeacher = auth?.role === "Teacher" || auth?.role === "PersonalTeacher";
     return prisma.substitution.findMany({
-      where: { schoolId, substitutionDate: new Date(date) },
+      where: {
+        schoolId,
+        substitutionDate: new Date(date),
+        ...(isTeacher && auth?.userId
+          ? {
+              OR: [
+                { originalTeacher: { userId: auth.userId } },
+                { substituteTeacher: { userId: auth.userId } },
+              ],
+            }
+          : {}),
+      },
       include: {
         originalTeacher: { select: { id: true, fullName: true, employeeCode: true } },
         substituteTeacher: { select: { id: true, fullName: true, employeeCode: true } },

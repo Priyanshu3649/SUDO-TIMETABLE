@@ -92,6 +92,17 @@ pnpm test       # Run server & client Vitest suites
 
 ---
 
+## Latest Features (v2.1)
+
+- **Transposed Interactive Grid & White A4 Print**: Days as rows (`Mon–Sat`), Periods as columns, hide/restore period columns, clean white cells with colored subject text, and A4 landscape print options (Assembly, Lunch, Breaks).
+- **Teacher Switch / Replace & Duplicate Prevention**: Atomically replace a departing teacher or swap two teachers across all timetables, class-teacher assignments, and duties; strict duplicate guards across Teachers, Classes, Subjects, Rooms, and Bulk Import.
+- **Per-User Workspace Customization & Global Voice Assistant**: Any user (Teacher, Admin, Super Admin) can customize sidebar/panel widths, field sizes, text sizes, accent colors, and subject colors for their own login — either via the Customizer modal or by speaking to the bottom-left 40×40px **Gemini Voice Assistant**.
+- **Power BI-Style Analytics, Room Seat Occupancy & Reports Center**: Interactive Donut/Pie, Horizontal Bar, and Column charts, seat occupancy (`occupiedSeats / capacity`), and Weekly/Monthly/Quarterly/Annual CSV & A4 Reports.
+- **Email & WhatsApp OTP 2-Factor Authentication**: Optional 6-digit login verification code per user in Profile settings.
+- **Filterable Legend & Contextual `?` Help**: Search/filter subject and teacher short codes (`ACC` → `Accountancy`) and click `?` on any page/section for guidance.
+
+---
+
 ## Documentation
 
 - [User Manual (Markdown)](./docs/USER_MANUAL.md)

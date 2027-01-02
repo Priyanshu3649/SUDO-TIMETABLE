@@ -78,8 +78,8 @@ export const AnalyticsPage = () => {
             unit=" pds"
           />
           <VerticalColumnChart
-            title="Room Utilization (%)"
-            subtitle="Top occupied rooms"
+            title="Room Occupancy (%)"
+            subtitle="Occupied student seats vs capacity"
             data={[...(rooms ?? [])]
               .sort((a, b) => b.utilizationPct - a.utilizationPct)
               .slice(0, 8)
@@ -127,27 +127,26 @@ export const AnalyticsPage = () => {
             <Skeleton className="h-48 w-full" />
           ) : (
             <DataGrid
-              title="Room Utilization"
+              title="Room Occupancy"
               columns={[
                 { key: "roomNumber", header: "Room" },
                 { key: "building", header: "Building" },
                 { key: "roomType", header: "Type" },
+                { key: "occupiedSeats", header: "Occupied Seats" },
                 { key: "capacity", header: "Capacity" },
                 { key: "scheduledPeriods", header: "Scheduled" },
-                { key: "utilizationPct", header: "Utilization %" },
+                { key: "utilizationPct", header: "Occupancy %" },
               ]}
-              rows={(rooms ?? []).map((r: unknown) => {
-                const rec = r as Record<string, unknown>;
-                return {
-                  id: String(rec.id ?? ""),
-                  roomNumber: String(rec.roomNumber ?? ""),
-                  building: String(rec.building ?? ""),
-                  roomType: String(rec.roomType ?? ""),
-                  capacity: String(rec.capacity ?? ""),
-                  scheduledPeriods: String(rec.scheduledPeriods ?? 0),
-                  utilizationPct: `${rec.utilizationPct ?? 0}%`,
-                };
-              })}
+              rows={(rooms ?? []).map((r) => ({
+                id: r.id,
+                roomNumber: r.roomNumber,
+                building: "",
+                roomType: r.roomType,
+                occupiedSeats: String(r.occupiedSeats ?? 0),
+                capacity: String(r.capacity),
+                scheduledPeriods: String(r.scheduledPeriods),
+                utilizationPct: `${r.utilizationPct}%`,
+              }))}
             />
           )}
         </div>

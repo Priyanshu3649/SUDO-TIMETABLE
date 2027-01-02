@@ -37,6 +37,7 @@ export const listSchedulesController: RequestHandler = asyncHandler(
     const schedules = await schedulesService.listSchedules(
       query,
       getSchoolScopeFromRequest(request),
+      request.auth ? { userId: request.auth.userId, role: request.auth.role } : undefined,
     );
 
     sendData(response, request, schedules);

@@ -40,6 +40,17 @@ export const roomsService = {
       userId: actorId,
     });
 
+    const dup = await prisma.room.findFirst({
+      where: {
+        ...createWorkspaceWhere(scope),
+        roomNumber: input.roomNumber,
+      },
+      select: { id: true },
+    });
+    if (dup) {
+      throw new ApiError(409, "DUPLICATE_ROOM", `Room "${input.roomNumber}" already exists in this workspace.`);
+    }
+
     return prisma.room.create({
       data: {
         building: input.building,

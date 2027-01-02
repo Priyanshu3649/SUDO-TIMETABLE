@@ -174,12 +174,14 @@ export const importService = {
     /* ---------- Teachers ---------- */
     const existingTeachers = await prisma.teacher.findMany({
       where: { schoolId },
-      select: { id: true, fullName: true, email: true, employeeCode: true, alphaCode: true },
+      select: { id: true, fullName: true, email: true, phone: true, employeeCode: true, alphaCode: true },
     });
     const teacherIdByRef = new Map<string, string>();
+    const usedPhones = new Set<string>();
     for (const t of existingTeachers) {
       teacherIdByRef.set(norm(t.fullName), t.id);
       if (t.email) teacherIdByRef.set(norm(t.email), t.id);
+      if (t.phone) usedPhones.add(norm(t.phone));
       teacherIdByRef.set(norm(t.employeeCode), t.id);
     }
     const usedEmails = new Set(
@@ -205,14 +207,17 @@ export const importService = {
       const nameKey = norm(d.fullName);
       const empKey = d.employeeCode ? norm(d.employeeCode) : null;
       const emailKey = d.email ? norm(d.email) : null;
+      const phoneKey = d.phone ? norm(d.phone) : null;
       if (
         teacherIdByRef.has(nameKey) ||
         (empKey && teacherIdByRef.has(empKey)) ||
-        (emailKey && teacherIdByRef.has(emailKey))
+        (emailKey && teacherIdByRef.has(emailKey)) ||
+        (phoneKey && usedPhones.has(phoneKey))
       ) {
         skipped.teachers += 1;
         continue;
       }
+      if (phoneKey) usedPhones.add(phoneKey);
 
       // Employee code: use provided or derive a unique one.
       let employeeCode = (d.employeeCode ?? "").toUpperCase();

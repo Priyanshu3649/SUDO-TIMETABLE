@@ -21,16 +21,16 @@ export type PrintOptions = {
 
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"] as const;
 
-/** Soft pastel colours per subject short-code */
-const SLOT_COLORS: Record<string, string> = {
-  MATH:"#dbeafe", ENG:"#dcfce7", SCI:"#fee2e2", HIN:"#ede9fe", SST:"#cffafe",
-  CS:"#fef9c3",   PHY:"#fce7f3", CHEM:"#e0e7ff",BIO:"#d1fae5", PE:"#ffedd5",
-  ART:"#f3e8ff",  MUS:"#dbeafe", PHYL:"#fce7f3",CHML:"#e0e7ff",BIOL:"#d1fae5",
-  CSL:"#fef9c3",  LIB:"#f1f5f9", ACC:"#ecfdf5", BST:"#f0fdf4", ECO:"#fef9c3",
-  HIST:"#fff7ed", POL:"#fdf4ff", GEO:"#f0fdf4", SKT:"#fff1f2",PSY:"#fdf4ff",
+/** Crisp text/accent colours per subject short-code (white cell background) */
+const SUBJECT_TEXT_COLORS: Record<string, string> = {
+  MATH:"#1d4ed8", ENG:"#15803d", SCI:"#b91c1c", HIN:"#7e22ce", SST:"#0e7490",
+  CS:"#a16207",   PHY:"#be185d", CHEM:"#4338ca",BIO:"#047857", PE:"#c2410c",
+  ART:"#6d28d9",  MUS:"#1e40af", PHYL:"#be185d",CHML:"#4338ca",BIOL:"#047857",
+  CSL:"#a16207",  LIB:"#334155", ACC:"#047857", BST:"#15803d", ECO:"#a16207",
+  HIST:"#c2410c", POL:"#7e22ce", GEO:"#15803d", SKT:"#be123c", PSY:"#7e22ce",
 };
-function cellColor(shortCode: string): string {
-  return SLOT_COLORS[shortCode?.toUpperCase()] ?? "#f8fafc";
+function subjectTextColor(shortCode: string, fallback?: string | null): string {
+  return SUBJECT_TEXT_COLORS[shortCode?.toUpperCase()] ?? fallback ?? "#1e3a5f";
 }
 function esc(s: string): string {
   return (s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
@@ -92,20 +92,19 @@ export function buildPrintHtml(
       ? ` — ${cls.stream}${cls.subStream ? ` (${cls.subStream})` : ""}`
       : "";
 
-    // Column headers (period labels)
+    // Column headers (period labels — all equispaced)
     const colHeaders = slots.map(ts => {
       const isBreak = ts.isBreak;
       return `<th style="
-        border:1px solid #d1d5db;
-        background:${isBreak ? "#6b7280" : "#1e3a5f"};
+        border:1px solid #cbd5e1;
+        background:${isBreak ? "#475569" : "#1e3a5f"};
         color:#fff;
         padding:3px 4px;
         font-size:${fontSize - 1}px;
         font-weight:600;
         text-align:center;
         vertical-align:middle;
-        white-space:nowrap;
-        width:${isBreak ? "32px" : "auto"};
+        overflow:hidden;
       ">
         <div>${esc(ts.label)}</div>
         <div style="font-size:${fontSize - 2}px;opacity:.8;">${fmtTime(ts.startTime)}</div>
@@ -116,46 +115,47 @@ export function buildPrintHtml(
     const rows = DAYS.map(day => {
       const cells = slots.map(ts => {
         if (ts.isBreak) {
-          const lbl = ts.slotType === "Lunch" ? "LUNCH" : ts.slotType === "Assembly" ? "ASSY" : "BRK";
+          const lbl = ts.slotType === "Lunch" ? "LUNCH" : ts.slotType === "Assembly" ? "ASSEMBLY" : "BREAK";
           return `<td style="
-            border:1px solid #d1d5db;background:#f3f4f6;
-            text-align:center;vertical-align:middle;
-            font-size:${fontSize - 2}px;color:#6b7280;font-style:italic;
+            border:1px solid #cbd5e1;background:#f8fafc;
+            text-align:center;vertical-align:middle;height:${rowHeightMm}mm;
+            font-size:${Math.max(7, fontSize - 1)}px;color:#64748b;font-weight:600;letter-spacing:.5px;
           ">${lbl}</td>`;
         }
         const entries = schedMap.get(`${day}:${ts.id}`) ?? [];
         if (entries.length === 0) {
-          return `<td style="border:1px solid #e5e7eb;background:#fafafa;min-height:${rowHeightMm}mm;"></td>`;
+          return `<td style="border:1px solid #cbd5e1;background:#ffffff;height:${rowHeightMm}mm;"></td>`;
         }
         if (entries.length > 1) {
-          const codes = esc(entries.map((e) => e.subject.shortCode).join("/"));
+          const names = esc(entries.map((e) => e.subject.name).join(" / "));
           const lines = entries
             .map((e) => {
-              const tName = esc(e.teacher.fullName.split(" ")[0] ?? e.teacher.alphaCode ?? "");
+              const tName = esc(e.teacher.fullName);
               const rm = e.room ? esc(e.room.roomNumber) : "—";
-              return `<div style="font-size:${Math.max(6, fontSize - 2)}px;color:#374151;line-height:1.15;"><b>${esc(e.subject.shortCode)}:</b> ${tName} (${rm})</div>`;
+              return `<div style="font-size:${Math.max(6, fontSize - 2)}px;color:#374151;line-height:1.2;"><b>${esc(e.subject.shortCode)}:</b> ${tName} (${rm})</div>`;
             })
             .join("");
-          return `<td style="border:1px solid #c084fc;background:#faf5ff;padding:2px 3px;vertical-align:top;height:${rowHeightMm}mm;">
-            <div style="font-size:${Math.max(7, fontSize - 1)}px;font-weight:700;color:#6b21a8;line-height:1.15;">${codes}</div>
+          return `<td style="border:1px solid #cbd5e1;border-left:3px solid #7e22ce;background:#ffffff;padding:3px 4px;vertical-align:top;height:${rowHeightMm}mm;">
+            <div style="font-size:${Math.max(7, fontSize - 1)}px;font-weight:700;color:#7e22ce;line-height:1.2;">${names}</div>
             ${lines}
           </td>`;
         }
         const entry = entries[0]!;
-        const bg   = cellColor(entry.subject.shortCode);
-        const code = esc(entry.subject.shortCode);
-        const alpha = esc(entry.teacher.alphaCode ?? entry.teacher.employeeCode.slice(-3).toUpperCase());
+        const txtColor = subjectTextColor(entry.subject.shortCode, entry.subject.color);
+        const subName = esc(entry.subject.name);
+        const tName = esc(entry.teacher.fullName);
         const room  = entry.room ? esc(entry.room.roomNumber) : "";
         return `<td style="
-          border:1px solid #d1d5db;
-          background:${bg};
-          padding:2px 3px;
+          border:1px solid #cbd5e1;
+          border-left:3px solid ${txtColor};
+          background:#ffffff;
+          padding:3px 5px;
           vertical-align:top;
           height:${rowHeightMm}mm;
         ">
-          <div style="font-size:${fontSize}px;font-weight:700;color:#111827;line-height:1.2;">${code}</div>
-          <div style="font-size:${fontSize - 1}px;color:#374151;font-family:monospace;">${alpha}</div>
-          ${room ? `<div style="font-size:${fontSize - 2}px;color:#6b7280;">${room}</div>` : ""}
+          <div style="font-size:${fontSize}px;font-weight:700;color:${txtColor};line-height:1.25;">${subName}</div>
+          <div style="font-size:${Math.max(7, fontSize - 1)}px;color:#111827;line-height:1.2;margin-top:2px;">${tName}</div>
+          ${room ? `<div style="font-size:${Math.max(6, fontSize - 2)}px;color:#64748b;margin-top:1px;">${room}</div>` : ""}
         </td>`;
       }).join("");
 
@@ -197,8 +197,8 @@ export function buildPrintHtml(
         table-layout:fixed;
       ">
         <colgroup>
-          <col style="width:48px;"/>
-          ${slots.map(ts => `<col style="width:${ts.isBreak ? "30px" : "auto"};"/>`).join("")}
+          <col style="width:52px;"/>
+          ${slots.map(() => `<col/>`).join("")}
         </colgroup>
         <thead>
           <tr>
@@ -253,32 +253,121 @@ ${pages.join("\n")}
 }
 
 function buildLegend(schedules: ScheduleEntry[]): string {
-  const seen = new Map<string, { code: string; color: string }>();
+  const seen = new Map<string, { code: string; name: string; color: string }>();
   for (const s of schedules) {
     if (!seen.has(s.subject.id)) {
-      seen.set(s.subject.id, { code: s.subject.shortCode, color: cellColor(s.subject.shortCode) });
+      seen.set(s.subject.id, {
+        code: s.subject.shortCode,
+        name: s.subject.name,
+        color: subjectTextColor(s.subject.shortCode, s.subject.color),
+      });
     }
   }
   return Array.from(seen.values())
     .map(s => `<span style="
-      font-size:7px;background:${s.color};
-      border:1px solid #d1d5db;padding:1px 4px;white-space:nowrap;
-    ">${esc(s.code)}</span>`)
+      font-size:7px;background:#ffffff;color:#111827;
+      border:1px solid #cbd5e1;border-left:3px solid ${s.color};
+      padding:1px 4px;white-space:nowrap;
+    "><b style="color:${s.color}">${esc(s.code)}</b>: ${esc(s.name)}</span>`)
     .join(" ");
 }
 
-/** Opens the HTML in a new print-ready tab */
+/** Build printable A4 Portrait HTML for the Class – Class Teacher directory */
+export function buildClassTeacherPrintHtml(
+  classes: Array<{
+    id: string;
+    name: string;
+    section: string;
+    academicYear: string;
+    stream?: string | null;
+    classTeacherId?: string | null;
+  }>,
+  teachers: Array<{
+    id: string;
+    fullName: string;
+    employeeCode?: string;
+    alphaCode?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  }>,
+  schoolName: string,
+): string {
+  const teacherById = new Map(teachers.map((t) => [t.id, t]));
+  const rows = classes
+    .map((cls, idx) => {
+      const ct = cls.classTeacherId ? teacherById.get(cls.classTeacherId) : undefined;
+      return `<tr>
+        <td style="border:1px solid #cbd5e1;padding:5px 8px;text-align:center;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px 8px;font-weight:600;">${esc(cls.name)}${cls.section ? ` — ${esc(cls.section)}` : ""}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px 8px;">${esc(cls.academicYear)}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px 8px;">${esc(cls.stream ?? "—")}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px 8px;font-weight:600;color:#1e3a5f;">${esc(ct?.fullName ?? "Not Assigned")}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px 8px;font-family:monospace;">${esc(ct?.alphaCode ?? ct?.employeeCode ?? "—")}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px 8px;">${esc(ct?.phone ?? ct?.email ?? "—")}</td>
+      </tr>`;
+    })
+    .join("");
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Class &amp; Class Teacher List — ${esc(schoolName)}</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#fff;padding:10mm;color:#111827;}
+  @page{size:A4 portrait;margin:10mm;}
+  table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px;}
+  th{border:1px solid #cbd5e1;background:#1e3a5f;color:#fff;padding:6px 8px;text-align:left;font-size:10px;text-transform:uppercase;}
+</style>
+</head>
+<body>
+  <div style="text-align:center;border-bottom:2px solid #1e3a5f;padding-bottom:8px;">
+    <div style="font-size:16px;font-weight:800;color:#1e3a5f;">${esc(schoolName)}</div>
+    <div style="font-size:12px;font-weight:600;color:#374151;margin-top:2px;">Class &amp; Class Teacher Directory</div>
+    <div style="font-size:9px;color:#6b7280;margin-top:2px;">Printed: ${new Date().toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"})} · Total Classes: ${classes.length}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:36px;text-align:center;">#</th>
+        <th>Class &amp; Section</th>
+        <th>Academic Year</th>
+        <th>Stream</th>
+        <th>Class Teacher</th>
+        <th>Code</th>
+        <th>Contact</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>
+</body>
+</html>`;
+}
+
+/** Opens the HTML in a new print-ready A4 tab */
 export function printTimetable(html: string): void {
   const win = window.open("", "_blank", "width=1200,height=850");
   if (!win) {
-    alert("Allow pop-ups for this site to open the printable timetable.");
+    alert("Allow pop-ups for this site to open the printable A4 timetable.");
     return;
   }
   win.document.open();
   win.document.write(html);
   win.document.close();
-  // Slight delay to ensure CSS/fonts load before print dialog
-  win.addEventListener("load", () => {
-    setTimeout(() => { win.focus(); win.print(); }, 400);
-  });
+
+  let printed = false;
+  const triggerPrint = () => {
+    if (printed) return;
+    printed = true;
+    win.focus();
+    win.print();
+  };
+
+  if (win.document.readyState === "complete") {
+    setTimeout(triggerPrint, 250);
+  } else {
+    win.addEventListener("load", () => setTimeout(triggerPrint, 250));
+    setTimeout(triggerPrint, 700);
+  }
 }

@@ -475,4 +475,16 @@ export const authService = {
 
     return sanitizeUser(user);
   },
+
+  issueSessionForUser: async (userId: string): Promise<AuthSession> => {
+    const prisma = await getPrisma();
+    const user = await prisma.user.findUnique({
+      select: userAuthSelect,
+      where: { id: userId },
+    });
+    if (!user?.isActive) {
+      throw new ApiError(401, "AUTH_INVALID", "Authentication is invalid.");
+    }
+    return createSession(prisma.refreshToken, user);
+  },
 };

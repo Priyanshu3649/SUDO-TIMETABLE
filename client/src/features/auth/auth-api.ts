@@ -8,13 +8,32 @@ import type {
   RegisterCredentials,
 } from "./auth-types";
 
+export interface LoginChallengeResponse {
+  requiresOtp: true;
+  otpChallengeId: string;
+  channel: "email" | "whatsapp";
+  maskedDestination: string;
+  devOtpPreview?: string;
+}
+
 export const loginRequest = ({
   email,
   password,
-}: LoginCredentials): Promise<AuthSessionResponse> =>
-  apiRequest<AuthSessionResponse>("/api/auth/login", {
+}: LoginCredentials): Promise<AuthSessionResponse | LoginChallengeResponse> =>
+  apiRequest<AuthSessionResponse | LoginChallengeResponse>("/api/auth/login", {
     auth: false,
     body: JSON.stringify({ email, password }),
+    method: "POST",
+    skipUnauthorizedHandler: true,
+  });
+
+export const verifyLoginOtpRequest = (
+  otpChallengeId: string,
+  code: string,
+): Promise<AuthSessionResponse> =>
+  apiRequest<AuthSessionResponse>("/api/auth/login/verify-otp", {
+    auth: false,
+    body: JSON.stringify({ otpChallengeId, code }),
     method: "POST",
     skipUnauthorizedHandler: true,
   });
