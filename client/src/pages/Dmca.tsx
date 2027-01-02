@@ -1,7 +1,7 @@
 import { appRoutes } from "@school-scheduler/shared";
 import { Link } from "react-router";
 
-const DMCA_CONTACT_EMAIL = "pandeypriyanshu53@gmail.com";
+const DMCA_CONTACT_EMAIL = "jpandey@stoweresearch.in";
 
 export const DmcaPage = () => (
   <div className="min-h-screen bg-background px-4 py-10 text-foreground">
@@ -20,7 +20,7 @@ export const DmcaPage = () => (
         <h2 className="text-base font-semibold">1. Copyright</h2>
         <p>
           Sudo Timetable and its original content, features, and functionality are
-          owned by the operator of this service and are protected by applicable
+          owned by Stove Research India Private Limited and are protected by applicable
           copyright laws. School timetable data generated or uploaded by a
           school remains the property of that school.
         </p>

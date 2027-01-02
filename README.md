@@ -1,7 +1,7 @@
 # SUDO TIMETABLE
 
 **AI-Powered Intelligent School Timetabling & Academic Operations Platform**  
-Copyright © Priyanshu Pandey
+Copyright © Stove Research India Private Limited
 
 ---
 
@@ -113,6 +113,7 @@ pnpm test       # Run server & client Vitest suites
 
 ## Contact
 
-- **Maintainer:** Priyanshu Pandey
-- **Email:** pandeypriyanshu53@gmail.com
-- **Phone:** +91 9313686893
+- **Company:** Stove Research India Private Limited
+- **Contact:** RS Tanwar / Animesh Mishra
+- **Employee:** Jitendra Pandey
+- **Email:** jpandey@stoweresearch.in

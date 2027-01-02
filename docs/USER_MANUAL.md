@@ -1,7 +1,7 @@
 # SUDO TIMETABLE — Complete User Manual
 
 **Product:** SUDO TIMETABLE — AI-Powered School Timetabling & Academic Operations Platform  
-**Author / License:** Priyanshu Pandey
+**Author / License:** Stove Research India Private Limited (Contact: RS Tanwar / Animesh Mishra)
 
 ---
 
