@@ -146,26 +146,37 @@ export const startGoogleRedirectController: RequestHandler = asyncHandler(
 
 export const googleRedirectCallbackController: RequestHandler = asyncHandler(
   async (request, response) => {
-    const input = googleCallbackSchema.parse(request.query);
-    const cookies = request.cookies as Record<string, unknown>;
-    const storedState = cookies[googleStateCookie];
-
-    response.clearCookie(googleStateCookie, googleStateCookieOptions);
-
-    if (typeof storedState !== "string" || storedState !== input.state) {
-      throw new ApiError(
-        401,
-        "GOOGLE_OAUTH_STATE_INVALID",
-        "Google OAuth state is invalid or expired.",
-      );
-    }
-
-    const identity = await verifyGoogleAuthorizationCode(input.code);
-    const oneTimeCode = await authService.createGoogleRedirectCode(identity);
     const frontendCallbackUrl = getGoogleFrontendCallbackUrl();
+    try {
+      const input = googleCallbackSchema.parse(request.query);
+      const cookies = request.cookies as Record<string, unknown>;
+      const storedState = cookies[googleStateCookie];
 
-    frontendCallbackUrl.searchParams.set("code", oneTimeCode);
-    response.redirect(frontendCallbackUrl.toString());
+      response.clearCookie(googleStateCookie, googleStateCookieOptions);
+
+      if (typeof storedState !== "string" || storedState !== input.state) {
+        throw new ApiError(
+          401,
+          "GOOGLE_OAUTH_STATE_INVALID",
+          "Google OAuth state is invalid or expired.",
+        );
+      }
+
+      const identity = await verifyGoogleAuthorizationCode(input.code);
+      const oneTimeCode = await authService.createGoogleRedirectCode(identity);
+
+      frontendCallbackUrl.searchParams.set("code", oneTimeCode);
+      response.redirect(frontendCallbackUrl.toString());
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : "GOOGLE_AUTH_FAILED";
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : "Unable to complete Google sign-in. Please try again.";
+      frontendCallbackUrl.searchParams.set("error", code);
+      frontendCallbackUrl.searchParams.set("message", message);
+      response.redirect(frontendCallbackUrl.toString());
+    }
   },
 );
 
