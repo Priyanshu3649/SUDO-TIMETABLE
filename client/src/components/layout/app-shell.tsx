@@ -35,11 +35,11 @@ export const AppShell = ({ role }: { role?: AuthRole | null }) => {
         <ContextualSidebar role={effectiveRole} />
 
         <main
-          className="flex-1 min-w-0 overflow-auto pb-24 lg:pb-10"
+          className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto pb-28 lg:pb-10"
           id="main-content"
           tabIndex={-1}
         >
-          <div className="p-3">
+          <div className="p-2 sm:p-3">
             <Outlet />
           </div>
         </main>

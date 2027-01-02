@@ -278,7 +278,7 @@ export function GlobalVoiceAssistant() {
   };
 
   return (
-    <div className="fixed bottom-8 left-3 z-50 flex flex-col items-start gap-2">
+    <div className="fixed bottom-20 lg:bottom-8 left-3 z-50 flex flex-col items-start gap-2">
       {(replyBubble || activeCall) && (
         <div className="w-72 border border-[#B8C4CC] bg-white p-2.5 text-xs shadow-xl">
           <div className="mb-1 flex items-center justify-between border-b border-[#D9D9D9] pb-1">

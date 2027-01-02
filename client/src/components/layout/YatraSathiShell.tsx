@@ -78,30 +78,30 @@ export function YatraSathiShell({
       )}
 
       {/* Main content + optional right panel */}
-      <div className="flex flex-1 gap-2 p-2 min-h-0">
+      <div className="flex flex-1 flex-col lg:flex-row gap-2 p-2 min-h-0">
         <div className="min-w-0 flex-1">{children}</div>
         {rightPanel && (
           <aside
-            style={{ width: state.rightPanelWidth }}
-            className="relative shrink-0 border border-[#B8C4CC] bg-[#EAF4F6] p-2"
+            style={{ "--right-panel-w": `${state.rightPanelWidth}px` } as React.CSSProperties}
+            className="relative w-full lg:w-[var(--right-panel-w)] shrink-0 border border-[#B8C4CC] bg-[#EAF4F6] p-2"
           >
             {isDeveloperView && (
               <div
                 onMouseDown={startRightResize}
                 title="Drag horizontally to resize panel"
-                className="absolute top-0 left-0 bottom-0 flex w-2.5 cursor-grab active:cursor-grabbing items-center justify-center bg-amber-400/20 hover:bg-amber-400/50 transition-colors"
+                className="hidden lg:flex absolute top-0 left-0 bottom-0 w-2.5 cursor-grab active:cursor-grabbing items-center justify-center bg-amber-400/20 hover:bg-amber-400/50 transition-colors"
               >
                 <GripVertical size={10} className="text-amber-800" />
               </div>
             )}
-            <div className={isDeveloperView ? "pl-1.5" : ""}>{rightPanel}</div>
+            <div className={isDeveloperView ? "lg:pl-1.5" : ""}>{rightPanel}</div>
           </aside>
         )}
       </div>
 
       {/* Status footer */}
       {footerText && (
-        <footer className="fixed bottom-0 left-0 right-0 z-20 border-t border-[#3E464D] bg-[#555F68] px-3 py-1 text-[11px] text-white shrink-0">
+        <footer className="fixed bottom-[52px] lg:bottom-0 left-0 right-0 z-20 border-t border-[#3E464D] bg-[#555F68] px-3 py-1 text-[11px] text-white shrink-0 truncate">
           {footerText}
         </footer>
       )}

@@ -181,7 +181,7 @@ export const TeacherLeavesPage = () => {
             }}
           >
             <p className="text-xs font-semibold text-[#2454D7] uppercase">New Leave Request</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs font-medium text-[#555F68] mb-0.5">Teacher *</label>
                 {isTeacher ? (
@@ -243,7 +243,7 @@ export const TeacherLeavesPage = () => {
                   onChange={(e) => setForm((p) => ({ ...p, toDate: e.target.value }))}
                 />
               </div>
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-[#555F68] mb-0.5">Reason *</label>
                 <input
                   className="w-full border border-[#B8C4CC] bg-white px-2 py-1 text-sm"
