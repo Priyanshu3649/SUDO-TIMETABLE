@@ -47,6 +47,51 @@
     --ring: #2563eb;
   }
 
+  /* Ensure classic ledger hex surfaces & text remain high-contrast in dark mode */
+  .dark .bg-white {
+    background-color: #18181b;
+    color: #f4f4f5;
+  }
+  .dark .bg-\[\#C9DFEF\],
+  .dark .bg-\[\#DCEAF4\] {
+    background-color: #0f172a;
+    color: #e2e8f0;
+  }
+  .dark .bg-\[\#EAF4F6\],
+  .dark .bg-\[\#F8F7C9\],
+  .dark .bg-\[\#F8FAFC\],
+  .dark .bg-\[\#F3F4F6\],
+  .dark .bg-\[\#E2E8F0\],
+  .dark .bg-\[\#D9D9D9\] {
+    background-color: #1e293b;
+    color: #f1f5f9;
+  }
+  .dark .text-\[\#111827\],
+  .dark .text-\[\#1E3A5F\],
+  .dark .text-\[\#374151\],
+  .dark .text-black {
+    color: #f4f4f5;
+  }
+  .dark .text-\[\#555F68\],
+  .dark .text-\[\#64748B\],
+  .dark .text-gray-500 {
+    color: #cbd5e1;
+  }
+  .dark .border-\[\#B8C4CC\],
+  .dark .border-\[\#D9D9D9\],
+  .dark .border-\[\#E5E7EB\],
+  .dark .divide-\[\#D9D9D9\] > :not(:last-child),
+  .dark .divide-\[\#E5E7EB\] > :not(:last-child) {
+    border-color: #334155;
+  }
+  .dark input:not([type="checkbox"]):not([type="radio"]),
+  .dark select,
+  .dark textarea {
+    background-color: #0f172a;
+    color: #f8fafc;
+    border-color: #475569;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
