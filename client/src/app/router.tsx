@@ -119,7 +119,7 @@ export const router = createBrowserRouter([
       { path: "extra-lectures", element: adminOnly(<ExtraLecturesPage />) },
       { path: "syllabus", element: adminOnly(<SyllabusProgressPage />) },
       { path: "calendar", element: adminOnly(<SchoolCalendarPage />) },
-      { path: "teacher-leaves", element: adminOnly(<TeacherLeavesPage />) },
+      { path: "teacher-leaves", element: <RoleGuard allowedRoles={["Teacher", "PersonalTeacher", "Principal", "VicePrincipal", ...ADMIN_ROLES]}><TeacherLeavesPage /></RoleGuard> },
       { path: "departments", element: adminOnly(<DepartmentsPage />) },
       { path: "elective-baskets", element: adminOnly(<ElectiveBasketsPage />) },
       { path: "import-data", element: adminOnly(<DataImportPage />) },

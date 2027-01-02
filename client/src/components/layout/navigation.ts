@@ -70,7 +70,7 @@ export const primaryNavigation: NavigationItem[] = [
   { href: "/calendar", icon: CalendarDays, label: "School Calendar", roles: ADMIN },
   { href: appRoutes.absences, icon: AlertTriangle, label: "Teacher Absences", roles: ADMIN },
   { href: appRoutes.substitutions, icon: CheckCircle, label: "Substitutions", roles: ADMIN },
-  { href: "/teacher-leaves", icon: CalendarDays, label: "Leave Management", roles: ADMIN },
+  { href: "/teacher-leaves", icon: CalendarDays, label: "Leave Management", roles: [...ADMIN, "Teacher"] },
   { href: "/extra-lectures", icon: BookOpen, label: "Extra Lectures", roles: ADMIN },
   { href: "/syllabus", icon: TrendingUp, label: "Syllabus Progress", roles: ADMIN },
   { href: appRoutes.pendingApprovals, icon: ClipboardCheck, label: "Approvals", roles: ADMIN },
