@@ -210,106 +210,106 @@ timetable-studio-main/
 
 39 domain modules live under `server/src/modules/`, all mounted under `/api` in `routes/index.ts`.
 
-| Module | Mount path | Status |
-|---|---|---|
-| auth | `/api/auth` | Implemented |
-| users | `/api/users` | Implemented |
-| teachers | `/api/teachers` | Implemented |
-| classes | `/api/classes` | Implemented |
-| rooms | `/api/rooms` | Implemented |
-| subjects | `/api/subjects` | Implemented |
-| schedules | `/api/schedules` | Implemented (conflict engine real) |
-| schedule-requests | `/api/schedule-requests` | Implemented (approval workflow real) |
-| schools | `/api/schools` | Implemented |
-| settings | `/api/settings` | Implemented |
-| timeslots | `/api/timeslots` | Implemented |
-| notifications | `/api/notifications` | Partial — in-app + Socket.IO real; email transport real (SMTP env required); WhatsApp service real (unwired); WebPush none |
-| rbac | `/api/rbac` | Partial — overrides stored via API, NOT enforced server-side |
-| substitutions | `/api/substitutions` | Implemented (ranking, suggestions, assign) |
-| ai | `/api/ai` | Implemented (backend only) — read-only Ollama, no tool-calling |
-| analytics | `/api/analytics` | Implemented (dashboard/workload/room-utilization/fairness/subject) |
-| generator | `/api/generator` | Implemented — `/generate` persists; `/repair` is a stub alias of `/solve` |
-| audit | `/api/audit` | Implemented |
-| calendar | `/api/calendar` | Implemented (overrides/holidays CRUD) |
-| duties | `/api/duties` | Partial — create/list API, no UI |
-| extra-lectures | `/api/extra-lectures` | Implemented |
-| exams | `/api/exams` | Partial — create/list API, no UI |
-| health-index | `/api/health-index` | Partial — violation counts hardcoded to 0 |
-| syllabus | `/api/syllabus` | Implemented |
-| reports | `/api/reports` | Implemented (teacher-workload, substitutions, room-utilization, subject-distribution, extra-lectures, syllabus-progress) |
-| bell-schedules | `/api/bell-schedules` | Implemented (templates, blocks, clone, reorder, isDefault) |
-| teacher-absences | `/api/teacher-absences` | Implemented |
-| subject-allocations | `/api/subject-allocations` | Partial — API only (no UI) |
-| teacher-assignments | `/api/teacher-assignments` | Partial — API only (no UI) |
-| timetable-versions | `/api/timetable-versions` | Partial — state machine real, no UI, no compare |
-| departments | `/api/departments` | Implemented |
-| teacher-availability | `/api/teacher-availability` | Partial — backend only, no UI |
-| teacher-leaves | `/api/teacher-leaves` | Implemented |
-| academic-years | `/api/academic-years` | Implemented |
-| holidays | `/api/holidays` | Implemented |
-| sections | `/api/sections` | Implemented |
-| student-groups | `/api/student-groups` | Implemented |
-| elective-baskets | `/api/elective-baskets` | Implemented |
-| portals | `/api/portals` | Partial — read-only student/parent timetable APIs |
+| Module               | Mount path                  | Status                                                                                                                     |
+| -------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| auth                 | `/api/auth`                 | Implemented                                                                                                                |
+| users                | `/api/users`                | Implemented                                                                                                                |
+| teachers             | `/api/teachers`             | Implemented                                                                                                                |
+| classes              | `/api/classes`              | Implemented                                                                                                                |
+| rooms                | `/api/rooms`                | Implemented                                                                                                                |
+| subjects             | `/api/subjects`             | Implemented                                                                                                                |
+| schedules            | `/api/schedules`            | Implemented (conflict engine real)                                                                                         |
+| schedule-requests    | `/api/schedule-requests`    | Implemented (approval workflow real)                                                                                       |
+| schools              | `/api/schools`              | Implemented                                                                                                                |
+| settings             | `/api/settings`             | Implemented                                                                                                                |
+| timeslots            | `/api/timeslots`            | Implemented                                                                                                                |
+| notifications        | `/api/notifications`        | Partial — in-app + Socket.IO real; email transport real (SMTP env required); WhatsApp service real (unwired); WebPush none |
+| rbac                 | `/api/rbac`                 | Partial — overrides stored via API, NOT enforced server-side                                                               |
+| substitutions        | `/api/substitutions`        | Implemented (ranking, suggestions, assign)                                                                                 |
+| ai                   | `/api/ai`                   | Implemented (backend only) — read-only Ollama, no tool-calling                                                             |
+| analytics            | `/api/analytics`            | Implemented (dashboard/workload/room-utilization/fairness/subject)                                                         |
+| generator            | `/api/generator`            | Implemented — `/generate` persists; `/repair` is a stub alias of `/solve`                                                  |
+| audit                | `/api/audit`                | Implemented                                                                                                                |
+| calendar             | `/api/calendar`             | Implemented (overrides/holidays CRUD)                                                                                      |
+| duties               | `/api/duties`               | Partial — create/list API, no UI                                                                                           |
+| extra-lectures       | `/api/extra-lectures`       | Implemented                                                                                                                |
+| exams                | `/api/exams`                | Partial — create/list API, no UI                                                                                           |
+| health-index         | `/api/health-index`         | Partial — violation counts hardcoded to 0                                                                                  |
+| syllabus             | `/api/syllabus`             | Implemented                                                                                                                |
+| reports              | `/api/reports`              | Implemented (teacher-workload, substitutions, room-utilization, subject-distribution, extra-lectures, syllabus-progress)   |
+| bell-schedules       | `/api/bell-schedules`       | Implemented (templates, blocks, clone, reorder, isDefault)                                                                 |
+| teacher-absences     | `/api/teacher-absences`     | Implemented                                                                                                                |
+| subject-allocations  | `/api/subject-allocations`  | Partial — API only (no UI)                                                                                                 |
+| teacher-assignments  | `/api/teacher-assignments`  | Partial — API only (no UI)                                                                                                 |
+| timetable-versions   | `/api/timetable-versions`   | Partial — state machine real, no UI, no compare                                                                            |
+| departments          | `/api/departments`          | Implemented                                                                                                                |
+| teacher-availability | `/api/teacher-availability` | Partial — backend only, no UI                                                                                              |
+| teacher-leaves       | `/api/teacher-leaves`       | Implemented                                                                                                                |
+| academic-years       | `/api/academic-years`       | Implemented                                                                                                                |
+| holidays             | `/api/holidays`             | Implemented                                                                                                                |
+| sections             | `/api/sections`             | Implemented                                                                                                                |
+| student-groups       | `/api/student-groups`       | Implemented                                                                                                                |
+| elective-baskets     | `/api/elective-baskets`     | Implemented                                                                                                                |
+| portals              | `/api/portals`              | Partial — read-only student/parent timetable APIs                                                                          |
 
 ---
 
 ## C. Pages (client/src/pages/*.tsx — 52)
 
-| Page | Purpose |
-|---|---|
-| `Login.tsx` | Email/password + Google login (default route for signed-out users) |
-| `Register.tsx` | Account registration |
-| `GoogleAuthCallback.tsx` | OAuth redirect handler |
-| `Onboarding.tsx` | First-run onboarding |
-| `CreateSchool.tsx` | Create a school tenant |
-| `Dashboard.tsx` | School dashboard stats (consumes `/api/analytics/dashboard`) |
+| Page                       | Purpose                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `Login.tsx`                | Email/password + Google login (default route for signed-out users)                                                                  |
+| `Register.tsx`             | Account registration                                                                                                                |
+| `GoogleAuthCallback.tsx`   | OAuth redirect handler                                                                                                              |
+| `Onboarding.tsx`           | First-run onboarding                                                                                                                |
+| `CreateSchool.tsx`         | Create a school tenant                                                                                                              |
+| `Dashboard.tsx`            | School dashboard stats (consumes `/api/analytics/dashboard`)                                                                        |
 | `InteractiveTimetable.tsx` | Interactive timetable grid (click-edit/swap/cancel, slot locking, generation-options dialog, teacher code + lab/theory cell coding) |
-| `Schedule.tsx` | Timetable view (custom grid + print options) |
-| `Classes.tsx` | Class list CRUD (incl. stream/sub-stream, class teacher, games day/period, edit mode) |
-| `ElectiveBaskets.tsx` | Elective basket CRUD (name, class scope, subject set, min/max choices) |
-| `ClassDetails.tsx` | Class detail (YatraSathi shell + DataGrid example) |
-| `Subjects.tsx` | Subject CRUD (category + max concurrent classes) |
-| `SubjectAllocations.tsx` | Subject-to-class weekly quota allocation UI |
-| `Teachers.tsx` | Teacher CRUD |
-| `Rooms.tsx` | Room CRUD |
-| `TimeSlots.tsx` | Time slot CRUD |
-| `Absences.tsx` | Teacher absence recording |
-| `Substitutions.tsx` | Substitution management |
-| `BellSchedules.tsx` | Bell schedule templates/blocks |
-| `AcademicYears.tsx` | Academic year CRUD |
-| `Departments.tsx` | Department CRUD |
-| `ExtraLectures.tsx` | Extra lecture requests |
-| `TeacherLeaves.tsx` | Teacher leave management |
-| `TeacherAssignments.tsx` | Subject→teacher assignment UI |
-| `SyllabusProgress.tsx` | Syllabus progress tracking |
-| `SchoolCalendar.tsx` | Holidays / calendar overrides |
-| `Analytics.tsx` | Analytics views |
-| `Reports.tsx` | Reports (teacher workload + CSV) |
-| `Notifications.tsx` | In-app notification center |
-| `MyRequests.tsx` | Teacher: my schedule-change requests |
-| `RequestDetails.tsx` | Request detail view |
-| `RequestHistory.tsx` | Request history |
-| `PendingApprovals.tsx` | Admin approval queue |
-| `TimetableVersions.tsx` | Timetable version lifecycle UI |
-| `Admin.tsx` | Admin console |
-| `Platform.tsx` | Platform-level administration |
-| `RbacMatrix.tsx` | RBAC override matrix UI |
-| `AiAssistant.tsx` | AI chat UI (Ollama) |
-| `StudentPortal.tsx` | Student portal (placeholder — feature pending) |
-| `Settings.tsx` | User/school settings |
-| `SystemSettings.tsx` | System settings |
-| `UserManagement.tsx` | User account management |
-| `Profile.tsx` | User profile |
-| `ResourcePage.tsx` | Generic resource list wrapper |
-| `Loading.tsx` | Loading state |
-| `NotFound.tsx` | 404 |
-| `Forbidden.tsx` | 403 |
-| `ForgotPassword.tsx` | Password reset request form |
-| `ResetPassword.tsx` | Password reset token form |
-| `Unauthorized.tsx` | 401 |
-| `ServerError.tsx` | 500 |
-| `SessionExpired.tsx` | Session-expired state |
+| `Schedule.tsx`             | Timetable view (custom grid + print options)                                                                                        |
+| `Classes.tsx`              | Class list CRUD (incl. stream/sub-stream, class teacher, games day/period, edit mode)                                               |
+| `ElectiveBaskets.tsx`      | Elective basket CRUD (name, class scope, subject set, min/max choices)                                                              |
+| `ClassDetails.tsx`         | Class detail (YatraSathi shell + DataGrid example)                                                                                  |
+| `Subjects.tsx`             | Subject CRUD (category + max concurrent classes)                                                                                    |
+| `SubjectAllocations.tsx`   | Subject-to-class weekly quota allocation UI                                                                                         |
+| `Teachers.tsx`             | Teacher CRUD                                                                                                                        |
+| `Rooms.tsx`                | Room CRUD                                                                                                                           |
+| `TimeSlots.tsx`            | Time slot CRUD                                                                                                                      |
+| `Absences.tsx`             | Teacher absence recording                                                                                                           |
+| `Substitutions.tsx`        | Substitution management                                                                                                             |
+| `BellSchedules.tsx`        | Bell schedule templates/blocks                                                                                                      |
+| `AcademicYears.tsx`        | Academic year CRUD                                                                                                                  |
+| `Departments.tsx`          | Department CRUD                                                                                                                     |
+| `ExtraLectures.tsx`        | Extra lecture requests                                                                                                              |
+| `TeacherLeaves.tsx`        | Teacher leave management                                                                                                            |
+| `TeacherAssignments.tsx`   | Subject→teacher assignment UI                                                                                                       |
+| `SyllabusProgress.tsx`     | Syllabus progress tracking                                                                                                          |
+| `SchoolCalendar.tsx`       | Holidays / calendar overrides                                                                                                       |
+| `Analytics.tsx`            | Analytics views                                                                                                                     |
+| `Reports.tsx`              | Reports (teacher workload + CSV)                                                                                                    |
+| `Notifications.tsx`        | In-app notification center                                                                                                          |
+| `MyRequests.tsx`           | Teacher: my schedule-change requests                                                                                                |
+| `RequestDetails.tsx`       | Request detail view                                                                                                                 |
+| `RequestHistory.tsx`       | Request history                                                                                                                     |
+| `PendingApprovals.tsx`     | Admin approval queue                                                                                                                |
+| `TimetableVersions.tsx`    | Timetable version lifecycle UI                                                                                                      |
+| `Admin.tsx`                | Admin console                                                                                                                       |
+| `Platform.tsx`             | Platform-level administration                                                                                                       |
+| `RbacMatrix.tsx`           | RBAC override matrix UI                                                                                                             |
+| `AiAssistant.tsx`          | AI chat UI (Ollama)                                                                                                                 |
+| `StudentPortal.tsx`        | Student portal (placeholder — feature pending)                                                                                      |
+| `Settings.tsx`             | User/school settings                                                                                                                |
+| `SystemSettings.tsx`       | System settings                                                                                                                     |
+| `UserManagement.tsx`       | User account management                                                                                                             |
+| `Profile.tsx`              | User profile                                                                                                                        |
+| `ResourcePage.tsx`         | Generic resource list wrapper                                                                                                       |
+| `Loading.tsx`              | Loading state                                                                                                                       |
+| `NotFound.tsx`             | 404                                                                                                                                 |
+| `Forbidden.tsx`            | 403                                                                                                                                 |
+| `ForgotPassword.tsx`       | Password reset request form                                                                                                         |
+| `ResetPassword.tsx`        | Password reset token form                                                                                                           |
+| `Unauthorized.tsx`         | 401                                                                                                                                 |
+| `ServerError.tsx`          | 500                                                                                                                                 |
+| `SessionExpired.tsx`       | Session-expired state                                                                                                               |
 
 ---
 
@@ -317,155 +317,155 @@ timetable-studio-main/
 
 ### Authentication
 
-| Layer | Location |
-|---|---|
-| Frontend pages | `Login`, `Register`, `ForgotPassword`, `ResetPassword`, `GoogleAuthCallback` |
-| Frontend feature | `features/auth/` (incl. `view-role.ts` for SuperAdmin/Admin/Teacher switching) |
-| Backend routes | `/api/auth/*` (login/register/refresh/logout, Google OAuth, forgot/reset password) |
-| Backend service | `modules/auth/auth.service.ts`, `token.service.ts`, `password.service.ts`, `auth.routes.ts` |
-| Database tables | `users`, `refresh_tokens`, `password_reset_tokens` |
-| Status | Implemented — email/password + Google OAuth (restricted to accounts with a `SchoolMembership` or school-scoped teacher profile; `403 NOT_INSTITUTION_MEMBER` otherwise) + password reset; `/` redirects to `/dashboard` (authenticated) or `/login` via `RootRedirect`; MFA/session management pending |
+| Layer            | Location                                                                                                                                                                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend pages   | `Login`, `Register`, `ForgotPassword`, `ResetPassword`, `GoogleAuthCallback`                                                                                                                                                                                                                           |
+| Frontend feature | `features/auth/` (incl. `view-role.ts` for SuperAdmin/Admin/Teacher switching)                                                                                                                                                                                                                         |
+| Backend routes   | `/api/auth/*` (login/register/refresh/logout, Google OAuth, forgot/reset password)                                                                                                                                                                                                                     |
+| Backend service  | `modules/auth/auth.service.ts`, `token.service.ts`, `password.service.ts`, `auth.routes.ts`                                                                                                                                                                                                            |
+| Database tables  | `users`, `refresh_tokens`, `password_reset_tokens`                                                                                                                                                                                                                                                     |
+| Status           | Implemented — email/password + Google OAuth (restricted to accounts with a `SchoolMembership` or school-scoped teacher profile; `403 NOT_INSTITUTION_MEMBER` otherwise) + password reset; `/` redirects to `/dashboard` (authenticated) or `/login` via `RootRedirect`; MFA/session management pending |
 
 ---
 
 ### Multi-Tenancy (School Scoping)
 
-| Layer | Location |
-|---|---|
-| Frontend feature | `features/schools/school-context.tsx` |
-| Backend middleware | `x-school-id` header read by `getSchoolScopeFromRequest()` |
-| Backend routes | `/api/schools/*` |
-| Database tables | `schools`, `school_memberships`, `invitations`, `school_settings` |
-| Status | Implemented |
+| Layer              | Location                                                          |
+| ------------------ | ----------------------------------------------------------------- |
+| Frontend feature   | `features/schools/school-context.tsx`                             |
+| Backend middleware | `x-school-id` header read by `getSchoolScopeFromRequest()`        |
+| Backend routes     | `/api/schools/*`                                                  |
+| Database tables    | `schools`, `school_memberships`, `invitations`, `school_settings` |
+| Status             | Implemented                                                       |
 
 ---
 
 ### RBAC
 
-| Layer | Location |
-|---|---|
-| Frontend page | `RbacMatrix` |
-| Frontend feature | `features/auth/permissions.ts` (static role → permission map) |
-| Backend routes | `/api/rbac/overrides` |
-| Database table | `rbac_overrides` |
-| Status | Partial — overrides stored but NOT enforced server-side; frontend nav is hardcoded and does not consume overrides |
+| Layer            | Location                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Frontend page    | `RbacMatrix`                                                                                                      |
+| Frontend feature | `features/auth/permissions.ts` (static role → permission map)                                                     |
+| Backend routes   | `/api/rbac/overrides`                                                                                             |
+| Database table   | `rbac_overrides`                                                                                                  |
+| Status           | Partial — overrides stored but NOT enforced server-side; frontend nav is hardcoded and does not consume overrides |
 
 ---
 
 ### Teacher Management
 
-| Layer | Location |
-|---|---|
-| Frontend page | `Teachers` |
-| Backend routes | `/api/teachers/*` |
-| Database table | `teachers` |
-| Status | Implemented — CRUD; availability has backend only, workload limits pending |
+| Layer          | Location                                                                   |
+| -------------- | -------------------------------------------------------------------------- |
+| Frontend page  | `Teachers`                                                                 |
+| Backend routes | `/api/teachers/*`                                                          |
+| Database table | `teachers`                                                                 |
+| Status         | Implemented — CRUD; availability has backend only, workload limits pending |
 
 ---
 
 ### Bell Schedules
 
-| Layer | Location |
-|---|---|
-| Frontend page | `BellSchedules` |
-| Backend routes | `/api/bell-schedules/*` |
-| Backend service | `modules/bell-schedules/bell-schedules.service.ts` |
-| Database tables | `bell_schedules`, `bell_time_blocks` |
-| Status | Implemented — templates, blocks, clone, reorder, auto-duration, default. No shifts / A-B rotation |
+| Layer           | Location                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| Frontend page   | `BellSchedules`                                                                                   |
+| Backend routes  | `/api/bell-schedules/*`                                                                           |
+| Backend service | `modules/bell-schedules/bell-schedules.service.ts`                                                |
+| Database tables | `bell_schedules`, `bell_time_blocks`                                                              |
+| Status          | Implemented — templates, blocks, clone, reorder, auto-duration, default. No shifts / A-B rotation |
 
 ---
 
 ### Schedule (Timetable Entry)
 
-| Layer | Location |
-|---|---|
-| Frontend pages | `Schedule`, `schedule-view.tsx` (FullCalendar, editable=false) |
-| Frontend feature | `features/schedules/` |
-| Backend routes | `/api/schedules/*` |
-| Backend service | `schedules.service.ts`, `conflicts.service.ts` (teacher/class/room + shared subject/room concurrency caps) |
-| Database tables | `schedules`, `subjects.maxConcurrentClasses`, `rooms.maxConcurrentClasses` |
-| Status | Partial — CRUD + conflict detection + CSV + A4 print; no drag-drop editor |
+| Layer            | Location                                                                                                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| Frontend pages   | `Schedule`, `schedule-view.tsx` (FullCalendar, editable=false)                                             |
+| Frontend feature | `features/schedules/`                                                                                      |
+| Backend routes   | `/api/schedules/*`                                                                                         |
+| Backend service  | `schedules.service.ts`, `conflicts.service.ts` (teacher/class/room + shared subject/room concurrency caps) |
+| Database tables  | `schedules`, `subjects.maxConcurrentClasses`, `rooms.maxConcurrentClasses`                                 |
+| Status           | Partial — CRUD + conflict detection + CSV + A4 print; no drag-drop editor                                  |
 
 ---
 
 ### Timetable Generation
 
-| Layer | Location |
-|---|---|
-| Frontend trigger | "Auto-Generate Timetable" options dialog on `InteractiveTimetable` (first-period class teacher / games periods / elective baskets flags) |
-| Backend routes | `/api/generator/generate` |
-| Backend service | `generator.service.ts` |
-| Solver | `solver/main.py` (FastAPI + OR-Tools CP-SAT, started by `pnpm dev`) |
-| Status | Implemented — `autoGenerate` calls OR-Tools (or built-in fallback), supports pinned first-period class-teacher and per-class games lectures, same-slot elective-basket placement, lab↔theory pairing, shared subject/room `maxConcurrentClasses`, pre/post validation with double-block repair, and persists to `schedules`; raw `/generator/solve` passthrough does not persist; `/generator/repair` is an unwired alias of `/solve` |
+| Layer            | Location                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend trigger | "Auto-Generate Timetable" options dialog on `InteractiveTimetable` (first-period class teacher / games periods / elective baskets flags)                                                                                                                                                                                                                                                                                              |
+| Backend routes   | `/api/generator/generate`                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Backend service  | `generator.service.ts`                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Solver           | `solver/main.py` (FastAPI + OR-Tools CP-SAT, started by `pnpm dev`)                                                                                                                                                                                                                                                                                                                                                                   |
+| Status           | Implemented — `autoGenerate` calls OR-Tools (or built-in fallback), supports pinned first-period class-teacher and per-class games lectures, same-slot elective-basket placement, lab↔theory pairing, shared subject/room `maxConcurrentClasses`, pre/post validation with double-block repair, and persists to `schedules`; raw `/generator/solve` passthrough does not persist; `/generator/repair` is an unwired alias of `/solve` |
 
 ---
 
 ### Substitutions
 
-| Layer | Location |
-|---|---|
-| Frontend page | `Substitutions` |
-| Backend routes | `/api/substitutions/*` |
+| Layer           | Location                                                            |
+| --------------- | ------------------------------------------------------------------- |
+| Frontend page   | `Substitutions`                                                     |
+| Backend routes  | `/api/substitutions/*`                                              |
 | Backend service | `substitutions.service.ts` (candidate ranking, suggestions, assign) |
-| Database tables | `substitutions`, `teacher_absences` |
-| Status | Implemented — no bulk upload (`absence_upload_batches` unused) |
+| Database tables | `substitutions`, `teacher_absences`                                 |
+| Status          | Implemented — no bulk upload (`absence_upload_batches` unused)      |
 
 ---
 
 ### Notifications & Delivery
 
-| Layer | Location |
-|---|---|
-| Frontend page | `Notifications` |
-| Frontend provider | `features/realtime/realtime-provider.tsx` |
-| Backend routes | `/api/notifications/*` |
-| Backend service | `notifications.service.ts`, `delivery.service.ts` (WhatsApp + nodemailer SMTP email) |
-| Database tables | `notifications`, `password_reset_tokens` (auth email), `notification_delivery_logs` (unused), `notification_outbox` (unused) |
-| Status | Partial — in-app + Socket.IO real; email transport real but `SMTP_*` unset; WhatsApp service real but unwired; WebPush none |
+| Layer             | Location                                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Frontend page     | `Notifications`                                                                                                              |
+| Frontend provider | `features/realtime/realtime-provider.tsx`                                                                                    |
+| Backend routes    | `/api/notifications/*`                                                                                                       |
+| Backend service   | `notifications.service.ts`, `delivery.service.ts` (WhatsApp + nodemailer SMTP email)                                         |
+| Database tables   | `notifications`, `password_reset_tokens` (auth email), `notification_delivery_logs` (unused), `notification_outbox` (unused) |
+| Status            | Partial — in-app + Socket.IO real; email transport real but `SMTP_*` unset; WhatsApp service real but unwired; WebPush none  |
 
 ---
 
 ### AI Gateway (Backend Only)
 
-| Layer | Location |
-|---|---|
-| Frontend page | `AiAssistant` |
-| Backend routes | `/api/ai/ask` |
-| Backend service | `modules/ai/ai.service.ts` (Ollama `qwen3:8b`) |
-| Status | Implemented (backend only, read-only, no tool-calling) |
+| Layer           | Location                                               |
+| --------------- | ------------------------------------------------------ |
+| Frontend page   | `AiAssistant`                                          |
+| Backend routes  | `/api/ai/ask`                                          |
+| Backend service | `modules/ai/ai.service.ts` (Ollama `qwen3:8b`)         |
+| Status          | Implemented (backend only, read-only, no tool-calling) |
 
 ---
 
 ### Timetable Versioning
 
-| Layer | Location |
-|---|---|
-| Backend routes | `/api/timetable-versions/*` |
-| Backend service | `timetable-versions.service.ts` (state machine) |
-| Database table | `timetable_versions` |
-| Status | Partial — Draft/Generated/UnderReview/Approved/Published/Archived state machine real; no UI, no version compare |
+| Layer           | Location                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| Backend routes  | `/api/timetable-versions/*`                                                                                     |
+| Backend service | `timetable-versions.service.ts` (state machine)                                                                 |
+| Database table  | `timetable_versions`                                                                                            |
+| Status          | Partial — Draft/Generated/UnderReview/Approved/Published/Archived state machine real; no UI, no version compare |
 
 ---
 
 ### YatraSathi ERP Shell
 
-| Layer | Location |
-|---|---|
-| Component | `components/layout/YatraSathiShell.tsx` |
-| Design tokens | `design-system/tokens.css` |
-| Example page | `ClassDetails.tsx` |
-| Status | Implemented |
+| Layer         | Location                                |
+| ------------- | --------------------------------------- |
+| Component     | `components/layout/YatraSathiShell.tsx` |
+| Design tokens | `design-system/tokens.css`              |
+| Example page  | `ClassDetails.tsx`                      |
+| Status        | Implemented                             |
 
 ---
 
 ### DataGrid
 
-| Layer | Location |
-|---|---|
-| Component | `components/data-grid/DataGrid.tsx` |
-| Features | ColumnFilterRow (first-row per-column filters), combined AND filtering, sorting, row count status bar |
-| Example page | `ClassDetails.tsx` |
-| Status | Implemented |
+| Layer        | Location                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| Component    | `components/data-grid/DataGrid.tsx`                                                                   |
+| Features     | ColumnFilterRow (first-row per-column filters), combined AND filtering, sorting, row count status bar |
+| Example page | `ClassDetails.tsx`                                                                                    |
+| Status       | Implemented                                                                                           |
 
 ---
 
@@ -566,44 +566,44 @@ Client: POST /api/ai/ask { question: "Why is Teacher FSH free on Tuesday Period 
 
 MySQL 8, `prisma/schema.prisma`, 36 models. All primary keys are UUIDs stored as `CHAR(36)`.
 
-| Model | Table | Key Fields |
-|---|---|---|
-| User | `users` | id, email, passwordHash, googleId, role, isActive |
-| School | `schools` | id, name, slug, timezone, academicYear, ownerId, isActive |
-| SchoolMembership | `school_memberships` | id, schoolId, userId, role |
-| Invitation | `invitations` | id, schoolId, email, tokenHash, role, status, expiresAt |
-| Teacher | `teachers` | id, schoolId (nullable), userId (unique), fullName, employeeCode, department, numericCode (CHAR 3), alphaCode (CHAR 3), whatsappNumber |
-| Subject | `subjects` | id, schoolId (nullable), ownerId, name, shortCode, color |
-| Room | `rooms` | id, schoolId (nullable), ownerId, roomNumber, building, capacity, roomType |
-| Class | `classes` | id, schoolId (nullable), ownerId, name, section, academicYear |
-| TimeSlot | `time_slots` | id, schoolId (nullable), ownerId, label, slotType, sortOrder, periodNumber, startTime, endTime, isBreak |
-| Schedule | `schedules` | id, schoolId (nullable), teacherId, classId, subjectId, roomId (nullable), timeSlotId, dayOfWeek, status |
-| ScheduleRequest | `schedule_requests` | id, schoolId, scheduleId, teacherId, proposed* fields, reason, requestStatus, reviewedById |
-| Notification | `notifications` | id, schoolId, userId, title, message, type, isRead |
-| AuditLog | `audit_logs` | id, schoolId, actorId, entity, entityId, action, previousData, newData, timestamp |
-| SchoolSettings | `school_settings` | id, schoolId (unique), singletonKey, schoolName, workingDays, academicYear, defaultPeriodLength |
-| RefreshToken | `refresh_tokens` | id, userId, tokenHash (unique), expiresAt, revokedAt |
-| BellSchedule | `bell_schedules` | id, schoolId, name, templateType, isActive, isDefault, effectiveFrom/To, applicableDays |
-| BellTimeBlock | `bell_time_blocks` | id, bellScheduleId, label, blockType, periodNumber, startTime, endTime, durationMinutes, sortOrder, isBreak, isSchedulable, isFixed |
-| TimetableVersion | `timetable_versions` | id, schoolId, classId, academicYear, versionName, versionNumber, status, bellScheduleId, approvedById, publishedById |
-| TeacherAbsence | `teacher_absences` | id, schoolId, teacherId, absenceDate, absenceType, affectedPeriods, uploadBatchId, markedById, isCancelled |
-| AbsenceUploadBatch | `absence_upload_batches` | id, schoolId, uploadedById, originalFilename, fileType, totalRows/matchedRows/... , processingStatus |
-| Substitution | `substitutions` | id, schoolId, absenceId, originalScheduleId, originalTeacherId, substituteTeacherId, classId, subjectId, roomId, timeSlotId, dayOfWeek, substitutionDate, status, rankScore |
-| NotificationDeliveryLog | `notification_delivery_logs` | id, schoolId, substitutionId, recipientUserId, channel, templateRef, status, providerResponse, failureReason, retryCount |
-| SubjectAllocation | `subject_allocations` | id, schoolId, subjectId, classId, weeklyMinPeriods, weeklyTargetPeriods, weeklyMaxPeriods, isExactQuota, exactQuota, requiresLab/Double/Triple, preferMorning, maxPerDay |
-| TeacherAssignment | `teacher_assignments` | id, schoolId, teacherId, subjectId, classId (nullable) |
-| RbacOverride | `rbac_overrides` | id, schoolId, userId, module, actions (Json) |
-| ExamSchedule | `exam_schedules` | id, schoolId, subjectId, classId, roomId, invigilatorId, examDate, startTime, durationMinutes |
-| DutyAllocation | `duty_allocations` | id, schoolId, teacherId, dutyType, dayOfWeek, location |
-| SyllabusProgress | `syllabus_progress` | id, schoolId, classId, subjectId, totalChapters, completedChapters |
-| CalendarOverride | `calendar_overrides` | id, schoolId, date, followDayOfWeek, reason |
-| ExtraLectureRequest | `extra_lecture_requests` | id, schoolId, teacherId, classId, subjectId, proposedDate, proposedSlotId, reason, status |
-| SchoolHoliday | `school_holidays` | id, schoolId, name, date, endDate, holidayType, description |
-| TeacherLeave | `teacher_leaves` | id, schoolId, teacherId, leaveType, fromDate, toDate, reason, status, reviewedById |
-| TeacherAvailability | `teacher_availability` | id, schoolId, teacherId, dayOfWeek, timeSlotId, available, isProtected, notes |
-| Department | `departments` | id, schoolId, name, code, headTeacherId |
-| AcademicYear | `academic_years` | id, schoolId, name, startDate, endDate, isActive |
-| NotificationOutbox | `notification_outbox` | id, schoolId, recipientId, channel, subject, body, templateRef, status, retryCount, lastError, sentAt |
+| Model                   | Table                        | Key Fields                                                                                                                                                                  |
+| ----------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| User                    | `users`                      | id, email, passwordHash, googleId, role, isActive                                                                                                                           |
+| School                  | `schools`                    | id, name, slug, timezone, academicYear, ownerId, isActive                                                                                                                   |
+| SchoolMembership        | `school_memberships`         | id, schoolId, userId, role                                                                                                                                                  |
+| Invitation              | `invitations`                | id, schoolId, email, tokenHash, role, status, expiresAt                                                                                                                     |
+| Teacher                 | `teachers`                   | id, schoolId (nullable), userId (unique), fullName, employeeCode, department, numericCode (CHAR 3), alphaCode (CHAR 3), whatsappNumber                                      |
+| Subject                 | `subjects`                   | id, schoolId (nullable), ownerId, name, shortCode, color                                                                                                                    |
+| Room                    | `rooms`                      | id, schoolId (nullable), ownerId, roomNumber, building, capacity, roomType                                                                                                  |
+| Class                   | `classes`                    | id, schoolId (nullable), ownerId, name, section, academicYear                                                                                                               |
+| TimeSlot                | `time_slots`                 | id, schoolId (nullable), ownerId, label, slotType, sortOrder, periodNumber, startTime, endTime, isBreak                                                                     |
+| Schedule                | `schedules`                  | id, schoolId (nullable), teacherId, classId, subjectId, roomId (nullable), timeSlotId, dayOfWeek, status                                                                    |
+| ScheduleRequest         | `schedule_requests`          | id, schoolId, scheduleId, teacherId, proposed* fields, reason, requestStatus, reviewedById                                                                                  |
+| Notification            | `notifications`              | id, schoolId, userId, title, message, type, isRead                                                                                                                          |
+| AuditLog                | `audit_logs`                 | id, schoolId, actorId, entity, entityId, action, previousData, newData, timestamp                                                                                           |
+| SchoolSettings          | `school_settings`            | id, schoolId (unique), singletonKey, schoolName, workingDays, academicYear, defaultPeriodLength                                                                             |
+| RefreshToken            | `refresh_tokens`             | id, userId, tokenHash (unique), expiresAt, revokedAt                                                                                                                        |
+| BellSchedule            | `bell_schedules`             | id, schoolId, name, templateType, isActive, isDefault, effectiveFrom/To, applicableDays                                                                                     |
+| BellTimeBlock           | `bell_time_blocks`           | id, bellScheduleId, label, blockType, periodNumber, startTime, endTime, durationMinutes, sortOrder, isBreak, isSchedulable, isFixed                                         |
+| TimetableVersion        | `timetable_versions`         | id, schoolId, classId, academicYear, versionName, versionNumber, status, bellScheduleId, approvedById, publishedById                                                        |
+| TeacherAbsence          | `teacher_absences`           | id, schoolId, teacherId, absenceDate, absenceType, affectedPeriods, uploadBatchId, markedById, isCancelled                                                                  |
+| AbsenceUploadBatch      | `absence_upload_batches`     | id, schoolId, uploadedById, originalFilename, fileType, totalRows/matchedRows/... , processingStatus                                                                        |
+| Substitution            | `substitutions`              | id, schoolId, absenceId, originalScheduleId, originalTeacherId, substituteTeacherId, classId, subjectId, roomId, timeSlotId, dayOfWeek, substitutionDate, status, rankScore |
+| NotificationDeliveryLog | `notification_delivery_logs` | id, schoolId, substitutionId, recipientUserId, channel, templateRef, status, providerResponse, failureReason, retryCount                                                    |
+| SubjectAllocation       | `subject_allocations`        | id, schoolId, subjectId, classId, weeklyMinPeriods, weeklyTargetPeriods, weeklyMaxPeriods, isExactQuota, exactQuota, requiresLab/Double/Triple, preferMorning, maxPerDay    |
+| TeacherAssignment       | `teacher_assignments`        | id, schoolId, teacherId, subjectId, classId (nullable)                                                                                                                      |
+| RbacOverride            | `rbac_overrides`             | id, schoolId, userId, module, actions (Json)                                                                                                                                |
+| ExamSchedule            | `exam_schedules`             | id, schoolId, subjectId, classId, roomId, invigilatorId, examDate, startTime, durationMinutes                                                                               |
+| DutyAllocation          | `duty_allocations`           | id, schoolId, teacherId, dutyType, dayOfWeek, location                                                                                                                      |
+| SyllabusProgress        | `syllabus_progress`          | id, schoolId, classId, subjectId, totalChapters, completedChapters                                                                                                          |
+| CalendarOverride        | `calendar_overrides`         | id, schoolId, date, followDayOfWeek, reason                                                                                                                                 |
+| ExtraLectureRequest     | `extra_lecture_requests`     | id, schoolId, teacherId, classId, subjectId, proposedDate, proposedSlotId, reason, status                                                                                   |
+| SchoolHoliday           | `school_holidays`            | id, schoolId, name, date, endDate, holidayType, description                                                                                                                 |
+| TeacherLeave            | `teacher_leaves`             | id, schoolId, teacherId, leaveType, fromDate, toDate, reason, status, reviewedById                                                                                          |
+| TeacherAvailability     | `teacher_availability`       | id, schoolId, teacherId, dayOfWeek, timeSlotId, available, isProtected, notes                                                                                               |
+| Department              | `departments`                | id, schoolId, name, code, headTeacherId                                                                                                                                     |
+| AcademicYear            | `academic_years`             | id, schoolId, name, startDate, endDate, isActive                                                                                                                            |
+| NotificationOutbox      | `notification_outbox`        | id, schoolId, recipientId, channel, subject, body, templateRef, status, retryCount, lastError, sentAt                                                                       |
 
 ---
 
@@ -613,134 +613,160 @@ All routes are mounted under `/api`. Auth column: None / Required (JWT) / Admin 
 
 ### Auth
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| POST | `/api/auth/register` | None | Register new user |
-| POST | `/api/auth/login` | None | Login with email/password |
-| POST | `/api/auth/logout` | Required | Revoke session |
-| POST | `/api/auth/refresh` | Cookie | Rotate refresh token |
-| GET | `/api/auth/me` | Required | Current user |
-| GET | `/api/auth/google` | None | Google OAuth redirect |
-| GET | `/api/auth/google/callback` | None | Google OAuth callback |
+| Method | Path                        | Auth     | Description               |
+| ------ | --------------------------- | -------- | ------------------------- |
+| POST   | `/api/auth/register`        | None     | Register new user         |
+| POST   | `/api/auth/login`           | None     | Login with email/password |
+| POST   | `/api/auth/logout`          | Required | Revoke session            |
+| POST   | `/api/auth/refresh`         | Cookie   | Rotate refresh token      |
+| GET    | `/api/auth/me`              | Required | Current user              |
+| GET    | `/api/auth/google`          | None     | Google OAuth redirect     |
+| GET    | `/api/auth/google/callback` | None     | Google OAuth callback     |
 
 ### Schools, Users, Settings
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| POST | `/api/schools` | Required | Create school |
-| GET | `/api/schools` | Required | List user's schools |
-| GET | `/api/schools/:id` | Required | Get school details |
-| PUT | `/api/schools/:id` | Admin | Update school |
-| POST | `/api/schools/:id/invite` | Admin | Generate invitation |
-| POST | `/api/schools/join` | Required | Join via invitation token |
-| GET | `/api/users` | Admin | List users |
-| PUT | `/api/users/:id` | Admin | Update user |
-| GET/PUT | `/api/settings` | Required / Admin | School settings |
+| Method  | Path                      | Auth             | Description               |
+| ------- | ------------------------- | ---------------- | ------------------------- |
+| POST    | `/api/schools`            | Required         | Create school             |
+| GET     | `/api/schools`            | Required         | List user's schools       |
+| GET     | `/api/schools/:id`        | Required         | Get school details        |
+| PUT     | `/api/schools/:id`        | Admin            | Update school             |
+| POST    | `/api/schools/:id/invite` | Admin            | Generate invitation       |
+| POST    | `/api/schools/join`       | Required         | Join via invitation token |
+| GET     | `/api/users`              | Admin            | List users                |
+| PUT     | `/api/users/:id`          | Admin            | Update user               |
+| GET/PUT | `/api/settings`           | Required / Admin | School settings           |
 
 ### Academic CRUD
 
-| Resource | Path | Notes |
-|---|---|---|
-| teachers | `/api/teachers` | CRUD |
-| classes | `/api/classes` | CRUD |
-| rooms | `/api/rooms` | CRUD |
-| subjects | `/api/subjects` | CRUD |
-| timeslots | `/api/timeslots` | CRUD |
-| departments | `/api/departments` | CRUD |
-| academic-years | `/api/academic-years` | CRUD |
-| holidays | `/api/holidays` | CRUD |
-| calendar | `/api/calendar` | Overrides/holidays |
+| Resource       | Path                  | Notes              |
+| -------------- | --------------------- | ------------------ |
+| teachers       | `/api/teachers`       | CRUD               |
+| classes        | `/api/classes`        | CRUD               |
+| rooms          | `/api/rooms`          | CRUD               |
+| subjects       | `/api/subjects`       | CRUD               |
+| timeslots      | `/api/timeslots`      | CRUD               |
+| departments    | `/api/departments`    | CRUD               |
+| academic-years | `/api/academic-years` | CRUD               |
+| holidays       | `/api/holidays`       | CRUD               |
+| calendar       | `/api/calendar`       | Overrides/holidays |
 | bell-schedules | `/api/bell-schedules` | Templates + blocks |
 
 ### Scheduling & Workflow
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| GET/POST/PUT/DELETE | `/api/schedules` | Required / Admin | Timetable entries (+ `/import`, `/export`) |
-| GET/POST | `/api/schedule-requests` | Required | List / submit |
-| PUT | `/api/schedule-requests/:id/approve\|reject` | Admin | Review |
-| POST | `/api/generator/generate` | Admin | Auto-generate + persist timetable (OR-Tools CP-SAT) |
-| GET | `/api/analytics/*` | Required | dashboard / teacher-workload / room-utilization / fairness / summary |
-| GET | `/api/reports/*` | Required | teacher-workload / substitutions / room-utilization / subject-distribution / extra-lectures / syllabus-progress |
-| GET/POST | `/api/substitutions/*` | Required | List, suggestions, assign |
-| GET/POST | `/api/teacher-absences/*` | Required | Absence CRUD |
-| GET/POST/PUT | `/api/timetable-versions/*` | Required | Version state machine |
-| GET/POST | `/api/exams`, `/api/duties` | Required | Create/list (no UI) |
-| GET/POST | `/api/extra-lectures`, `/api/syllabus`, `/api/teacher-leaves`, `/api/teacher-availability`, `/api/subject-allocations`, `/api/teacher-assignments` | Required | Various CRUD |
-| GET/PUT | `/api/rbac/overrides` | Admin | RBAC overrides (stored, not enforced) |
+| Method              | Path                                                                                                                                               | Auth             | Description                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| GET/POST/PUT/DELETE | `/api/schedules`                                                                                                                                   | Required / Admin | Timetable entries (+ `/import`, `/export`)                                                                      |
+| GET/POST            | `/api/schedule-requests`                                                                                                                           | Required         | List / submit                                                                                                   |
+| PUT                 | `/api/schedule-requests/:id/approve\|reject`                                                                                                       | Admin            | Review                                                                                                          |
+| POST                | `/api/generator/generate`                                                                                                                          | Admin            | Auto-generate + persist timetable (OR-Tools CP-SAT)                                                             |
+| GET                 | `/api/analytics/*`                                                                                                                                 | Required         | dashboard / teacher-workload / room-utilization / fairness / summary                                            |
+| GET                 | `/api/reports/*`                                                                                                                                   | Required         | teacher-workload / substitutions / room-utilization / subject-distribution / extra-lectures / syllabus-progress |
+| GET/POST            | `/api/substitutions/*`                                                                                                                             | Required         | List, suggestions, assign                                                                                       |
+| GET/POST            | `/api/teacher-absences/*`                                                                                                                          | Required         | Absence CRUD                                                                                                    |
+| GET/POST/PUT        | `/api/timetable-versions/*`                                                                                                                        | Required         | Version state machine                                                                                           |
+| GET/POST            | `/api/exams`, `/api/duties`                                                                                                                        | Required         | Create/list (no UI)                                                                                             |
+| GET/POST            | `/api/extra-lectures`, `/api/syllabus`, `/api/teacher-leaves`, `/api/teacher-availability`, `/api/subject-allocations`, `/api/teacher-assignments` | Required         | Various CRUD                                                                                                    |
+| GET/PUT             | `/api/rbac/overrides`                                                                                                                              | Admin            | RBAC overrides (stored, not enforced)                                                                           |
 
 ### Notifications, AI, Audit, Health
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| GET/PUT/DELETE | `/api/notifications/*` | Required | In-app notifications |
-| POST | `/api/ai/ask` | Required | Submit question to Ollama AI |
-| GET | `/api/audit` | Admin | List audit logs |
-| GET | `/api/health-index/*` | Required | Health index (violation counts hardcoded 0) |
-| GET | `/health` | None | Service health check |
+| Method         | Path                   | Auth     | Description                                 |
+| -------------- | ---------------------- | -------- | ------------------------------------------- |
+| GET/PUT/DELETE | `/api/notifications/*` | Required | In-app notifications                        |
+| POST           | `/api/ai/ask`          | Required | Submit question to Ollama AI                |
+| GET            | `/api/audit`           | Admin    | List audit logs                             |
+| GET            | `/api/health-index/*`  | Required | Health index (violation counts hardcoded 0) |
+| GET            | `/health`              | None     | Service health check                        |
 
 ---
 
 ## H. Integrations
 
-| Integration | Type | Location | Status |
-|---|---|---|---|
-| Prisma + MySQL 8 | ORM + database | `server/src/config/prisma.ts`, `prisma/schema.prisma` | Implemented |
-| Socket.IO (server) | Real-time events | `server/src/config/socket.ts`, `utils/realtime.ts` | Implemented |
-| Socket.IO (client) | Real-time events | `client/src/features/realtime/realtime-provider.tsx` | Implemented |
-| Passport.js JWT | Authentication | `server/src/config/passport.ts` | Implemented |
-| Passport.js Google OAuth 2.0 | Social login | `server/src/config/passport.ts`, `google-oauth.service.ts` | Implemented |
-| Argon2 | Password hashing | `server/src/modules/auth/password.service.ts` | Implemented |
-| OR-Tools CP-SAT | Timetable solver | `solver/main.py`, called by `generator.service.ts`; started by `pnpm dev` (and `pnpm dev:solver`) | Implemented (persisted via `/api/generator/generate`) |
-| Ollama AI (`qwen3:8b`) | LLM gateway | `server/src/modules/ai/ai.service.ts` | Implemented (backend only, read-only) |
-| WhatsApp Business Cloud API | Notifications | `server/src/modules/notifications/delivery.service.ts` | Implemented (backend only, unwired) |
-| FullCalendar | Calendar UI | `client/src/features/schedules/schedule-view.tsx` | Implemented (read-only, editable=false) |
-| Redis + BullMQ | Background jobs | Planned | [PENDING] |
-| SMTP email | Email delivery | Planned (stub) | [PENDING] |
+| Integration                  | Type             | Location                                                                                          | Status                                                |
+| ---------------------------- | ---------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Prisma + MySQL 8             | ORM + database   | `server/src/config/prisma.ts`, `prisma/schema.prisma`                                             | Implemented                                           |
+| Socket.IO (server)           | Real-time events | `server/src/config/socket.ts`, `utils/realtime.ts`                                                | Implemented                                           |
+| Socket.IO (client)           | Real-time events | `client/src/features/realtime/realtime-provider.tsx`                                              | Implemented                                           |
+| Passport.js JWT              | Authentication   | `server/src/config/passport.ts`                                                                   | Implemented                                           |
+| Passport.js Google OAuth 2.0 | Social login     | `server/src/config/passport.ts`, `google-oauth.service.ts`                                        | Implemented                                           |
+| Argon2                       | Password hashing | `server/src/modules/auth/password.service.ts`                                                     | Implemented                                           |
+| OR-Tools CP-SAT              | Timetable solver | `solver/main.py`, called by `generator.service.ts`; started by `pnpm dev` (and `pnpm dev:solver`) | Implemented (persisted via `/api/generator/generate`) |
+| Ollama AI (`qwen3:8b`)       | LLM gateway      | `server/src/modules/ai/ai.service.ts`                                                             | Implemented (backend only, read-only)                 |
+| WhatsApp Business Cloud API  | Notifications    | `server/src/modules/notifications/delivery.service.ts`                                            | Implemented (backend only, unwired)                   |
+| FullCalendar                 | Calendar UI      | `client/src/features/schedules/schedule-view.tsx`                                                 | Implemented (read-only, editable=false)               |
+| Redis + BullMQ               | Background jobs  | Planned                                                                                           | [PENDING]                                             |
+| SMTP email                   | Email delivery   | Planned (stub)                                                                                    | [PENDING]                                             |
 
 ---
 
 ## I. Known Issues
 
-| ID | Issue | Severity |
-|---|---|---|
-| BUG-003 | RBAC overrides are stored (`/api/rbac/overrides`) but NOT enforced server-side; frontend `permissions.ts` uses a static map and nav is hardcoded | High |
-| BUG-004 | `/generator/repair` is a stub wrapper; raw `/generator/solve` does not persist (the `/generator/generate` path now persists results) | Medium |
-| BUG-005 | Solver `/solve` has no `SOLVER_API_KEY` authentication | High |
-| BUG-006 | No drag-and-drop timetable editor (FullCalendar `editable=false`, dialog forms only) | High |
-| BUG-007 | Timetable versions have a real state machine but no UI and no version compare | Medium |
-| BUG-008 | Bell schedules exist but have no shift / A-B week rotation support | Medium |
-| BUG-009 | SubjectAllocation and TeacherAssignment have APIs but no UI | Medium |
-| BUG-010 | Teacher availability backend exists but has no UI | Medium |
-| BUG-011 | `AbsenceUploadBatch` (bulk absence upload) is unused | Medium |
-| BUG-012 | `NotificationDeliveryLog` and `NotificationOutbox` models are unused; WhatsApp service unwired; Email is a stub | Medium |
-| BUG-013 | No student or parent portals (`StudentPortal` is a placeholder) | Medium |
-| BUG-014 | Health-index violation counts are hardcoded to 0 | Low |
+| ID      | Issue                                                                                                                                            | Severity |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| BUG-003 | RBAC overrides are stored (`/api/rbac/overrides`) but NOT enforced server-side; frontend `permissions.ts` uses a static map and nav is hardcoded | High     |
+| BUG-004 | `/generator/repair` is a stub wrapper; raw `/generator/solve` does not persist (the `/generator/generate` path now persists results)             | Medium   |
+| BUG-005 | Solver `/solve` has no `SOLVER_API_KEY` authentication                                                                                           | High     |
+| BUG-006 | No drag-and-drop timetable editor (FullCalendar `editable=false`, dialog forms only)                                                             | High     |
+| BUG-007 | Timetable versions have a real state machine but no UI and no version compare                                                                    | Medium   |
+| BUG-008 | Bell schedules exist but have no shift / A-B week rotation support                                                                               | Medium   |
+| BUG-009 | SubjectAllocation and TeacherAssignment have APIs but no UI                                                                                      | Medium   |
+| BUG-010 | Teacher availability backend exists but has no UI                                                                                                | Medium   |
+| BUG-011 | `AbsenceUploadBatch` (bulk absence upload) is unused                                                                                             | Medium   |
+| BUG-012 | `NotificationDeliveryLog` and `NotificationOutbox` models are unused; WhatsApp service unwired; Email is a stub                                  | Medium   |
+| BUG-013 | No student or parent portals (`StudentPortal` is a placeholder)                                                                                  | Medium   |
+| BUG-014 | Health-index violation counts are hardcoded to 0                                                                                                 | Low      |
 
 ---
 
 ## J. Architecture Decisions
 
 ### MySQL 8 over PostgreSQL
+
 MySQL 8 matches the confirmed local development setup (password in `.env` verified). The schema is fully modelled with Prisma's MySQL datasource. Switching would require a full migration with zero benefit at this stage.
 
 ### Prisma ORM retained (not replaced with Sequelize)
+
 Prisma is already configured and working with the MySQL 8 datasource. It provides strong TypeScript type generation, a migration system, and a readable schema format. Replacing it with Sequelize would add migration risk without functional gain.
 
 ### OR-Tools CP-SAT for timetable generation
+
 CP-SAT is a proven, deterministic constraint satisfaction solver. It guarantees that hard constraints are either satisfied or the problem is correctly declared infeasible. Heuristic or random approaches cannot make this guarantee. OR-Tools is maintained by Google and is production-tested at scale.
 
 ### Ollama for self-hosted AI
+
 Ollama (`qwen3:8b`) avoids per-request API billing and keeps school data on premises. The application functions fully without AI: `ai.service.ts` returns a graceful fallback when Ollama is unreachable. The AI endpoint is read-only with no tool-calling. No paid API (OpenAI, Gemini, Claude) is wired.
 
 ### pnpm workspaces for monorepo
+
 pnpm workspaces allow `@school-scheduler/shared` to be imported directly by both `client/` and `server/` as a local package. This keeps TypeScript types (request/response shapes, enums, route constants) consistent across the stack without code duplication.
 
 ### YatraSathiShell extracted as a reusable component
+
 ERP-style data management pages (`ClassDetails`, `Teachers`, `Rooms`, etc.) share the same visual identity — pale blue side navigation, dark navy top bar, action toolbar, right panel, slate footer — without duplicating CSS or layout logic. The component reads all colors from `--ys-*` design tokens, so a theme change requires only updating `tokens.css`.
 
 ### JWT access + refresh token rotation
+
 Access tokens are short-lived (15 min) to minimize the window of token misuse. Refresh tokens are stored hashed in the database (`refresh_tokens` table) so they can be revoked immediately on logout or compromise. This is preferable to pure stateless JWT for a school data platform where session invalidation matters.
 
 ### Socket.IO JWT handshake (not anonymous)
+
 School timetable changes are sensitive. The Socket.IO handshake requires a valid JWT so unauthenticated clients cannot subscribe to school or user event rooms. Room names are `school:<id>` and `user:<id>`, not sequential integers, so room enumeration is not feasible.
+
+---
+
+## Added Infrastructure, Security, Resilience & Motion Modules (2027-01-02)
+
+- `server/src/config/redis.ts` — Redis-compatible cache client with automatic in-memory fallback and `schoolCacheKey`.
+- `server/src/config/tracing.ts` — Lightweight OpenTelemetry-compatible `withTraceSpan` wrapper (`OTEL_ENABLED=true`).
+- `server/src/utils/resilience.ts` — `TtlCache`, `CircuitBreaker`, `withRetryBackoff`, rolling latency metrics, error tracker, and `verifyHmacSignature`.
+- `server/src/utils/job-queue.ts` — Bounded `JobQueue` with backpressure, exponential backoff + jitter retries, and DLQ.
+- `server/src/utils/object-storage.ts` — `ObjectStorageAdapter` (`LocalDiskStorageAdapter` default).
+- `server/src/middleware/idempotency.middleware.ts` — `Idempotency-Key` deduplication middleware.
+- `server/src/modules/auth/totp.service.ts` — RFC 6238 TOTP & SHA-256 backup codes.
+- `server/src/modules/settings/feature-flags.ts` — Runtime feature flags store (`GET/PATCH /api/settings/feature-flags`).
+- `client/src/components/motion/index.ts` — Barrel export of all 10 micro-interaction components.
+- `client/src/components/ui/theme-toggle.tsx` — Light / Dark / System theme switcher.
+- `client/src/components/ui/section-error-boundary.tsx` — Section-level React Error Boundary with retry.
+- `client/src/hooks/use-debounced-value.ts` & `client/src/lib/image-utils.ts` — Debounce hook & WebP conversion helper.
+- `infra/nginx-load-balancer.conf`, `infra/SCALABILITY_BLUEPRINT.md`, `scripts/load-test.js`, `.env.staging.example`, `docs/ROLLBACK_RUNBOOK.md`.

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { getPrisma } from "../../config/prisma.js";
+import { redisCache, schoolCacheKey } from "../../config/redis.js";
 import { authenticateJwtMiddleware } from "../../middleware/auth.middleware.js";
 import { getSchoolScopeFromRequest } from "../../utils/school-scope.js";
 import { createWorkspaceWhere } from "../../utils/school-scope.js";
@@ -12,8 +13,14 @@ const isTeacherRole = (role?: string) => role === "Teacher" || role === "Persona
 // Legacy /summary endpoint (keep for backwards compat)
 analyticsRouter.get("/summary", async (req, res, next) => {
   try {
-    const prisma = await getPrisma();
     const scope = getSchoolScopeFromRequest(req);
+    const cacheKey = schoolCacheKey(scope.schoolId, "analytics:summary");
+    const cached = await redisCache.get<Record<string, number>>(cacheKey);
+    if (cached) {
+      res.json({ data: cached });
+      return;
+    }
+    const prisma = await getPrisma();
     const where = createWorkspaceWhere(scope);
     const [teachers, classes, rooms, subjects, schedules] = await Promise.all([
       prisma.teacher.count({ where: scope.schoolId ? { schoolId: scope.schoolId } : {} }),
@@ -22,7 +29,9 @@ analyticsRouter.get("/summary", async (req, res, next) => {
       prisma.subject.count({ where }),
       prisma.schedule.count({ where: { ...(scope.schoolId ? { schoolId: scope.schoolId } : {}), status: "Published" } }),
     ]);
-    res.json({ data: { teachers, classes, rooms, subjects, publishedSchedules: schedules } });
+    const payload = { teachers, classes, rooms, subjects, publishedSchedules: schedules };
+    await redisCache.set(cacheKey, payload, 15_000);
+    res.json({ data: payload });
   } catch (e) { next(e); }
 });
 

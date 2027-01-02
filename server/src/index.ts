@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { disconnectPrisma } from "./config/prisma.js";
+import { redisCache } from "./config/redis.js";
 import { attachSocketServer } from "./config/socket.js";
 import { startNotificationWorker, stopNotificationWorker } from "./modules/notifications/outbox.worker.js";
 
@@ -37,6 +38,7 @@ const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
   });
 
   await disconnectPrisma();
+  await redisCache.disconnect();
 
   process.exit(0);
 };

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { OriginMenu } from "@/components/ui/micro-interactions";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 import { useAuth } from "@/features/auth/auth-context";
 import { useLogout } from "@/features/auth/auth-hooks";
@@ -86,6 +87,8 @@ export const ProfileMenu = () => {
           <Settings size={13} />
           Settings
         </Link>
+
+        <ThemeToggle />
 
         <button
           className="flex w-full items-center gap-2 px-3 py-2 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50"

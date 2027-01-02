@@ -1,5 +1,8 @@
 import { Router } from "express";
 
+import { idempotencyMiddleware } from "../middleware/idempotency.middleware.js";
+import { heavyOperationRateLimiter } from "../middleware/security.middleware.js";
+
 import { aiRouter } from "../modules/ai/ai.routes.js";
 import { analyticsRouter } from "../modules/analytics/analytics.routes.js";
 import { auditRouter } from "../modules/audit/audit.routes.js";
@@ -59,9 +62,9 @@ apiRouter.use("/timeslots", timeSlotsRouter);
 apiRouter.use("/notifications", notificationsRouter);
 apiRouter.use("/rbac", rbacRouter);
 apiRouter.use("/substitutions", substitutionsRouter);
-apiRouter.use("/ai", aiRouter);
+apiRouter.use("/ai", heavyOperationRateLimiter, aiRouter);
 apiRouter.use("/analytics", analyticsRouter);
-apiRouter.use("/generator", generatorRouter);
+apiRouter.use("/generator", heavyOperationRateLimiter, idempotencyMiddleware(), generatorRouter);
 apiRouter.use("/audit", auditRouter);
 apiRouter.use("/calendar", calendarRouter);
 apiRouter.use("/duties", dutiesRouter);
@@ -82,7 +85,7 @@ apiRouter.use("/academic-years", academicYearsRouter);
 apiRouter.use("/holidays", holidaysRouter);
 apiRouter.use("/constraints", constraintsRouter);
 apiRouter.use("/collaboration", collaborationRouter);
-apiRouter.use("/import", importRouter);
+apiRouter.use("/import", heavyOperationRateLimiter, idempotencyMiddleware(), importRouter);
 apiRouter.use("/sections", sectionsRouter);
 apiRouter.use("/student-groups", studentGroupsRouter);
 apiRouter.use("/elective-baskets", electiveBasketsRouter);

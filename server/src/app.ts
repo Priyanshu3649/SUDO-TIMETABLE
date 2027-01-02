@@ -12,7 +12,7 @@ import { loggingMiddleware } from "./middleware/logging.middleware.js";
 import { notFoundMiddleware } from "./middleware/not-found.middleware.js";
 import { optionalJwtMiddleware } from "./middleware/auth.middleware.js";
 import { requestContextMiddleware } from "./middleware/request-context.middleware.js";
-import { apiRateLimiter, sanitizeInputMiddleware } from "./middleware/security.middleware.js";
+import { apiRateLimiter, csrfProtectionMiddleware, sanitizeInputMiddleware } from "./middleware/security.middleware.js";
 import { apiRouter } from "./routes/index.js";
 import { healthRouter } from "./routes/health.routes.js";
 
@@ -61,6 +61,7 @@ export const createApp = (): express.Express => {
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));
   app.use(sanitizeInputMiddleware);
   app.use(cookieParser());
+  app.use(csrfProtectionMiddleware);
   app.use(requestContextMiddleware);
   app.use(loggingMiddleware);
   app.use(passport.initialize());
