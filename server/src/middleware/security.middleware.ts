@@ -69,7 +69,17 @@ export const csrfProtectionMiddleware: RequestHandler = (request, response, next
   }
   const hasCookieAuth = Boolean(request.cookies && Object.keys(request.cookies).length > 0);
   const origin = request.get("origin");
-  if (hasCookieAuth && origin && env.CLIENT_ORIGINS.length > 0 && !env.CLIENT_ORIGINS.includes(origin)) {
+  const host = request.get("host");
+  const isSameOrigin = Boolean(
+    origin && host && (origin === `https://${host}` || origin === `http://${host}`),
+  );
+  if (
+    hasCookieAuth &&
+    origin &&
+    !isSameOrigin &&
+    env.CLIENT_ORIGINS.length > 0 &&
+    !env.CLIENT_ORIGINS.includes(origin)
+  ) {
     response.status(403).json({
       error: { code: "CSRF_ORIGIN_MISMATCH", message: "Cross-origin state-changing request rejected." },
     });
