@@ -1,7 +1,17 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { Calendar, Check, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import {
+  HoldToConfirmButton,
+  MagneticButton,
+  ProgressButton,
+  SkeletonHandoff,
+  TabPillGroup,
+} from "@/components/ui/micro-interactions";
+import { CardListSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { TypeaheadSelect } from "@/components/ui/typeahead-select";
 import { useAuth } from "@/features/auth/auth-context";
@@ -49,7 +59,7 @@ export const TeacherLeavesPage = () => {
     }
   }, [isTeacher, myTeacher?.id, form.teacherId]);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["teacher-leaves", activeSchoolId, filterStatus],
     enabled: Boolean(activeSchoolId),
     queryFn: () =>
@@ -87,23 +97,49 @@ export const TeacherLeavesPage = () => {
   const updateStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: "Approved" | "Rejected" }) =>
       apiRequest<Leave>(`/api/teacher-leaves/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
+    onMutate: async ({ id, status }) => {
+      await qc.cancelQueries({ queryKey: ["teacher-leaves"] });
+      const previous = qc.getQueriesData<Leave[]>({ queryKey: ["teacher-leaves"] });
+      qc.setQueriesData<Leave[]>({ queryKey: ["teacher-leaves"] }, (old) =>
+        Array.isArray(old) ? old.map((item) => (item.id === id ? { ...item, status } : item)) : old,
+      );
+      return { previous };
+    },
     onSuccess: (_data, vars) => {
       showToast({ title: `Leave request ${vars.status.toLowerCase()}`, variant: "success" });
-      void qc.invalidateQueries({ queryKey: ["teacher-leaves"] });
     },
-    onError: (err: Error) => {
+    onError: (err: Error, _vars, context) => {
+      if (context?.previous) {
+        for (const [key, val] of context.previous) qc.setQueryData(key, val);
+      }
       showToast({ title: "Failed to update status", description: err.message, variant: "error" });
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["teacher-leaves"] });
     },
   });
 
   const cancelLeave = useMutation({
     mutationFn: (id: string) => apiRequest<{ deleted: boolean }>(`/api/teacher-leaves/${id}`, { method: "DELETE" }),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["teacher-leaves"] });
+      const previous = qc.getQueriesData<Leave[]>({ queryKey: ["teacher-leaves"] });
+      qc.setQueriesData<Leave[]>({ queryKey: ["teacher-leaves"] }, (old) =>
+        Array.isArray(old) ? old.filter((item) => item.id !== id) : old,
+      );
+      return { previous };
+    },
     onSuccess: () => {
       showToast({ title: "Leave request cancelled", variant: "success" });
-      void qc.invalidateQueries({ queryKey: ["teacher-leaves"] });
     },
-    onError: (err: Error) => {
+    onError: (err: Error, _id, context) => {
+      if (context?.previous) {
+        for (const [key, val] of context.previous) qc.setQueryData(key, val);
+      }
       showToast({ title: "Failed to cancel leave request", description: err.message, variant: "error" });
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["teacher-leaves"] });
     },
   });
 
@@ -129,30 +165,30 @@ export const TeacherLeavesPage = () => {
       appName="Leave Management"
       navItems={navItems}
       toolbarActions={
-        <button
+        <MagneticButton
           className="flex items-center gap-1.5 bg-[#2454D7] text-white px-3 py-1 text-xs font-medium hover:bg-[#1a3fa0]"
           onClick={() => setCreating(true)}
           type="button"
         >
           <Plus size={13} />
           New Leave Request
-        </button>
+        </MagneticButton>
       }
       rightPanel={
         <div className="space-y-2">
           <p className="text-xs font-semibold text-[#2454D7] uppercase">Filter</p>
-          {["all", "Pending", "Approved", "Rejected"].map((s) => (
-            <button
-              key={s}
-              className={`w-full text-left px-2 py-1 text-xs border ${
-                filterStatus === s ? "bg-[#2454D7] text-white border-[#2454D7]" : "border-[#B8C4CC] hover:bg-[#EAF4F6]"
-              }`}
-              onClick={() => setFilterStatus(s)}
-              type="button"
-            >
-              {s === "all" ? "All" : s}
-            </button>
-          ))}
+          <TabPillGroup
+            layoutId="leave-filter-pill"
+            vertical
+            value={filterStatus}
+            onChange={setFilterStatus}
+            tabs={[
+              { value: "all", label: "All" },
+              { value: "Pending", label: "Pending" },
+              { value: "Approved", label: "Approved" },
+              { value: "Rejected", label: "Rejected" },
+            ]}
+          />
         </div>
       }
       footerText={`Leave Requests: ${all.length}`}
@@ -254,13 +290,13 @@ export const TeacherLeavesPage = () => {
               </div>
             </div>
             <div className="flex gap-2">
-              <button
-                className="bg-[#2454D7] text-white px-3 py-1 text-xs font-medium hover:bg-[#1a3fa0] disabled:opacity-50"
-                disabled={create.isPending}
-                type="submit"
-              >
-                {create.isPending ? "Submitting..." : "Submit"}
-              </button>
+              <ProgressButton
+                isPending={create.isPending}
+                isSuccess={create.isSuccess}
+                idleLabel="Submit"
+                pendingLabel="Submitting…"
+                successLabel="Submitted"
+              />
               <button
                 className="border border-[#B8C4CC] px-3 py-1 text-xs hover:bg-[#D9D9D9]"
                 onClick={() => setCreating(false)}
@@ -273,63 +309,92 @@ export const TeacherLeavesPage = () => {
         )}
 
         {error ? (
-          <div className="border border-red-300 bg-red-50 p-4 text-sm text-red-700">
-            Failed to load leave requests: {error instanceof Error ? error.message : "Unknown error"}
-          </div>
-        ) : isLoading ? (
-          <div className="h-40 bg-[#D9D9D9] animate-pulse" />
-        ) : all.length === 0 ? (
-          <div className="border border-dashed border-[#B8C4CC] p-8 text-center">
-            <Calendar size={32} className="mx-auto mb-2 text-[#B8C4CC]" />
-            <p className="text-sm text-[#555F68]">No leave requests</p>
-          </div>
+          <ErrorState
+            title="Failed to load leave requests"
+            description={error instanceof Error ? error.message : "Something went wrong while fetching leave requests."}
+            onRetry={() => void refetch()}
+          />
         ) : (
-          all.map((r) => (
-            <div key={r.id} className="flex items-center gap-3 border border-[#B8C4CC] bg-white px-3 py-2">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium">{r.teacher?.fullName ?? r.teacherId}</p>
-                <p className="text-xs text-[#555F68]">
-                  {r.leaveType} · {r.fromDate} to {r.toDate} · {r.reason}
-                </p>
-              </div>
-              <span className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${STATUS_COLORS[r.status] ?? ""}`}>
-                {r.status}
-              </span>
-              {!isTeacher && r.status === "Pending" && (
-                <>
+          <SkeletonHandoff isLoading={isLoading} skeleton={<CardListSkeleton rows={4} />}>
+            {all.length === 0 ? (
+              <EmptyState
+                icon={Calendar}
+                title={filterStatus === "all" ? "No leave requests yet" : `No ${filterStatus.toLowerCase()} leave requests`}
+                description={
+                  filterStatus === "all"
+                    ? "Submit a new leave request to notify the school administration and track approval status."
+                    : "Try switching the status filter on the right panel or submit a new leave request."
+                }
+                action={
                   <button
-                    className="p-1 rounded bg-green-100 text-green-700 hover:bg-green-200 disabled:opacity-50"
-                    disabled={updateStatus.isPending}
-                    title="Approve"
+                    className="inline-flex items-center gap-1.5 bg-[#2454D7] text-white px-3 py-1.5 text-xs font-medium hover:bg-[#1a3fa0]"
+                    onClick={() => setCreating(true)}
                     type="button"
-                    onClick={() => updateStatus.mutate({ id: r.id, status: "Approved" })}
                   >
-                    <Check size={12} />
+                    <Plus size={13} />
+                    New Leave Request
                   </button>
-                  <button
-                    className="p-1 rounded bg-red-100 text-red-700 hover:bg-red-200 disabled:opacity-50"
-                    disabled={updateStatus.isPending}
-                    title="Reject"
-                    type="button"
-                    onClick={() => updateStatus.mutate({ id: r.id, status: "Rejected" })}
+                }
+              />
+            ) : (
+              <AnimatePresence initial={false}>
+                {all.map((r) => (
+                  <motion.div
+                    key={r.id}
+                    layout
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: -12 }}
+                    transition={{ duration: 0.16 }}
+                    className="mb-2 flex items-center gap-3 border border-[#B8C4CC] bg-white px-3 py-2 last:mb-0"
                   >
-                    <X size={12} />
-                  </button>
-                </>
-              )}
-              {isTeacher && r.status === "Pending" && (
-                <button
-                  className="p-1 rounded bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
-                  disabled={cancelLeave.isPending}
-                  title="Cancel Request"
-                  type="button"
-                  onClick={() => cancelLeave.mutate(r.id)}
-                >
-                  <Trash2 size={12} />
-                </button>
-              )}
-            </div>
-          ))
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium">{r.teacher?.fullName ?? r.teacherId}</p>
+                      <p className="text-xs text-[#555F68]">
+                        {r.leaveType} · {r.fromDate} to {r.toDate} · {r.reason}
+                      </p>
+                    </div>
+                    <span className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${STATUS_COLORS[r.status] ?? ""}`}>
+                      {r.status}
+                    </span>
+                    {!isTeacher && r.status === "Pending" && (
+                      <>
+                        <button
+                          className="p-1 rounded bg-green-100 text-green-700 hover:bg-green-200 disabled:opacity-50"
+                          disabled={updateStatus.isPending}
+                          title="Approve"
+                          type="button"
+                          onClick={() => updateStatus.mutate({ id: r.id, status: "Approved" })}
+                        >
+                          <Check size={12} />
+                        </button>
+                        <button
+                          className="p-1 rounded bg-red-100 text-red-700 hover:bg-red-200 disabled:opacity-50"
+                          disabled={updateStatus.isPending}
+                          title="Reject"
+                          type="button"
+                          onClick={() => updateStatus.mutate({ id: r.id, status: "Rejected" })}
+                        >
+                          <X size={12} />
+                        </button>
+                      </>
+                    )}
+                    {isTeacher && r.status === "Pending" && (
+                      <HoldToConfirmButton
+                        className="rounded border border-red-200 bg-red-50 px-2 py-1 text-[10px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                        disabled={cancelLeave.isPending}
+                        title="Hold to cancel request"
+                        onConfirm={() => cancelLeave.mutate(r.id)}
+                      >
+                        <Trash2 size={11} />
+                        Hold to cancel
+                      </HoldToConfirmButton>
+                    )}
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            )}
+          </SkeletonHandoff>
         )}
       </div>
     </YatraSathiShell>

@@ -3,10 +3,11 @@
  * Does NOT render any navigation bars. The AppShell handles TopNav + Sidebar.
  * This component only provides the action toolbar, right panel, and status footer.
  */
-import { GripVertical, Sliders } from "lucide-react";
+import { ChevronRight, Command, GripVertical, Home, Sliders } from "lucide-react";
 import type { ReactNode } from "react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 
+import { TOP_MENUS, getActiveMenuId } from "@/components/layout/nav-config";
 import { HelpTip, getPageHelp } from "@/components/ui/help-tip";
 import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 
@@ -38,6 +39,16 @@ export function YatraSathiShell({
   const pageHelp = getPageHelp(location.pathname);
   const { isDeveloperView, state, setRightPanelWidth, setCustomizerOpen } = useDeveloperMode();
 
+  const activeMenuId = getActiveMenuId(location.pathname);
+  const activeMenu = TOP_MENUS.find((m) => m.id === activeMenuId);
+  const activeSubItem = activeMenu?.dropdownGroups
+    .flatMap((g) => g.items)
+    .find((item) => item.href === location.pathname);
+
+  const openCommandPalette = () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }));
+  };
+
   const startRightResize = (e: React.MouseEvent) => {
     e.preventDefault();
     const startX = e.clientX;
@@ -55,6 +66,38 @@ export function YatraSathiShell({
 
   return (
     <div className="flex min-h-full flex-col bg-[#C9DFEF]">
+      {/* Breadcrumb & Quick Command Bar */}
+      <div className="flex items-center justify-between gap-2 border-b border-[#B8C4CC] bg-[#DCEAF4] px-3 py-1 text-[11px] text-[#374151]">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1 min-w-0 truncate">
+          <Link to="/dashboard" className="inline-flex items-center gap-1 font-medium text-[#2454D7] hover:underline shrink-0">
+            <Home size={11} />
+            <span className="hidden sm:inline">Home</span>
+          </Link>
+          {activeMenu && (
+            <>
+              <ChevronRight size={11} className="text-[#64748B] shrink-0" />
+              <span className="truncate font-medium text-[#1E3A5F]">{activeMenu.label}</span>
+            </>
+          )}
+          {activeSubItem && activeSubItem.label !== activeMenu?.label && (
+            <>
+              <ChevronRight size={11} className="text-[#64748B] shrink-0" />
+              <span className="truncate font-semibold text-[#111827]">{activeSubItem.label}</span>
+            </>
+          )}
+        </nav>
+        <button
+          type="button"
+          onClick={openCommandPalette}
+          title="Open Command Palette (Ctrl+K / Cmd+K)"
+          className="inline-flex shrink-0 items-center gap-1 border border-[#B8C4CC] bg-white px-2 py-0.5 text-[10px] font-medium text-[#374151] hover:border-[#2454D7] hover:text-[#2454D7]"
+        >
+          <Command size={10} />
+          <span className="hidden sm:inline">Quick Jump</span>
+          <kbd className="rounded bg-[#EEF2F6] px-1 text-[9px] font-semibold text-[#475569]">⌘K</kbd>
+        </button>
+      </div>
+
       {/* Optional action toolbar */}
       {(toolbarActions || isDeveloperView) && (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-[#B8C4CC] bg-[#EAF4F6] px-3 py-1.5">

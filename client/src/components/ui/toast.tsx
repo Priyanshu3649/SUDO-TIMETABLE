@@ -15,7 +15,12 @@ import { cn } from "@/lib/utils";
 type ToastVariant = "success" | "error" | "info" | "warning";
 
 type ToastInput = {
+  action?: {
+    label: string;
+    onClick: () => void;
+  };
   description?: string;
+  durationMs?: number;
   title: string;
   variant?: ToastVariant;
 };
@@ -53,12 +58,13 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const showToast = useCallback(
-    ({ description, title, variant = "info" }: ToastInput) => {
+    ({ action, description, durationMs = 5_000, title, variant = "info" }: ToastInput) => {
       const id = createClientId();
 
       setToasts((currentToasts) => [
         ...currentToasts.slice(-3),
         {
+          action,
           description,
           id,
           title,
@@ -68,7 +74,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
 
       window.setTimeout(() => {
         dismissToast(id);
-      }, 4_000);
+      }, durationMs);
     },
     [dismissToast],
   );
@@ -102,6 +108,18 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
                     <p className="mt-1 text-sm leading-5 text-muted-foreground">
                       {toast.description}
                     </p>
+                  ) : null}
+                  {toast.action ? (
+                    <button
+                      className="mt-2 inline-flex items-center rounded border border-[#2454D7] bg-[#EAF4F6] px-2.5 py-0.5 text-xs font-semibold text-[#2454D7] hover:bg-[#D9ECF2]"
+                      onClick={() => {
+                        toast.action?.onClick();
+                        dismissToast(toast.id);
+                      }}
+                      type="button"
+                    >
+                      {toast.action.label}
+                    </button>
                   ) : null}
                 </div>
                 <Button

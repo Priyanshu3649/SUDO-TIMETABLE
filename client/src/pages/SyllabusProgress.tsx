@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DataGrid } from "@/components/data-grid/DataGrid";
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
+import { EmptyState } from "@/components/ui/empty-state";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { TypeaheadSelect } from "@/components/ui/typeahead-select";
 import { apiRequest } from "@/lib/api";
@@ -57,7 +59,7 @@ export const SyllabusProgressPage = () => {
 
         <form className="border border-[#B8C4CC] bg-[#F8F7C9] p-3 space-y-2" onSubmit={e => { e.preventDefault(); upsert.mutate({ classId: form.classId, subjectId: form.subjectId, totalChapters: parseInt(form.totalChapters), completedChapters: parseInt(form.completedChapters) }); }}>
           <p className="text-xs font-semibold text-[#2454D7] uppercase">Update Progress</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <div><label className="block text-xs font-medium text-[#555F68] mb-0.5">Class *</label>
               <TypeaheadSelect className="w-full" placeholder="Select…" required value={form.classId} onChange={e => setForm(p => ({ ...p, classId: e.target.value }))}>
                 <option value="">Select…</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name} {c.section}</option>)}
@@ -74,12 +76,13 @@ export const SyllabusProgressPage = () => {
           <button className="bg-[#2454D7] text-white px-3 py-1 text-xs font-medium hover:bg-[#1a3fa0] disabled:opacity-50" disabled={upsert.isPending || !form.classId || !form.subjectId} type="submit">Save Progress</button>
         </form>
 
-        {isLoading ? <div className="h-40 bg-[#D9D9D9] animate-pulse" /> : (
+        {isLoading ? <TableSkeleton rows={5} cols={6} /> : (
           rows.length === 0 ? (
-            <div className="border border-dashed border-[#B8C4CC] p-8 text-center">
-              <TrendingUp size={32} className="mx-auto mb-2 text-[#B8C4CC]" />
-              <p className="text-sm font-medium text-[#555F68]">No syllabus progress recorded yet</p>
-            </div>
+            <EmptyState
+              icon={TrendingUp}
+              title="No syllabus progress recorded yet"
+              description="Select a Class and Subject above, enter total and completed chapters, and click Save Progress to start tracking."
+            />
           ) : (
             <DataGrid
               title="Syllabus Progress"

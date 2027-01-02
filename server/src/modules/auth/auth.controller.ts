@@ -14,7 +14,7 @@ import {
   refreshTokenSchema,
 } from "./auth.schemas.js";
 import { authService } from "./auth.service.js";
-import { issueLoginOtp } from "./login-otp.service.js";
+import { issueLoginOtp, issueTotpChallenge } from "./login-otp.service.js";
 import { getUserUiPreferences } from "./user-prefs.store.js";
 import {
   createGoogleAuthorizationUrl,
@@ -55,6 +55,17 @@ export const loginWithEmailController: RequestHandler = asyncHandler(
       const result = await authService.loginWithEmail(input);
       const { getPrisma } = await import("../../config/prisma.js");
       const prisma = await getPrisma();
+
+      const dbUser = await prisma.user.findUnique({
+        where: { id: result.user.id },
+        select: { mfaEnabled: true, mfaSecret: true },
+      });
+      if (dbUser?.mfaEnabled && dbUser.mfaSecret) {
+        await authService.logout({ refreshToken: result.refreshToken }).catch(() => {});
+        const totpChallenge = issueTotpChallenge(result.user.id);
+        sendData(response, request, totpChallenge);
+        return;
+      }
 
       const prefs = await getUserUiPreferences(result.user.id).catch(() => ({ mfaChannel: undefined }));
       if (prefs.mfaChannel === "email" || prefs.mfaChannel === "whatsapp") {

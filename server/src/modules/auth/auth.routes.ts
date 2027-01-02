@@ -19,6 +19,7 @@ import { sendData } from "../../utils/http-response.js";
 import { authRateLimiter } from "./auth.rate-limit.js";
 import { authService } from "./auth.service.js";
 import { verifyLoginOtp } from "./login-otp.service.js";
+import { generateBackupCodes } from "./totp.service.js";
 import {
   currentUserController,
   exchangeGoogleRedirectCodeController,
@@ -80,7 +81,7 @@ authRouter.post(
         code: z.string().trim().min(4).max(10),
       })
       .parse(request.body);
-    const userId = verifyLoginOtp(otpChallengeId, code);
+    const userId = await verifyLoginOtp(otpChallengeId, code);
     const session = await authService.issueSessionForUser(userId);
     const prisma = await getPrisma();
     await prisma.loginActivity
@@ -409,9 +410,11 @@ authRouter.get(
       where: { id: request.auth.userId },
       select: { mfaEnabled: true, preferredLocale: true },
     });
+    const prefs = await getUserUiPreferences(request.auth.userId).catch(() => ({ mfaBackupHashes: [] }));
     sendData(response, request, {
       mfaEnabled: user?.mfaEnabled ?? false,
       preferredLocale: user?.preferredLocale ?? "en",
+      backupCodesRemaining: prefs.mfaBackupHashes?.length ?? 0,
     });
   }),
 );
@@ -428,9 +431,11 @@ authRouter.post(
     });
     if (!user) throw new ApiError(404, "USER_NOT_FOUND", "User not found.");
     const secret = toBase32(randomBytes(20));
+    const { codes, hashes } = generateBackupCodes(8);
     await prisma.user.update({ where: { id: user.id }, data: { mfaSecret: secret } });
+    await saveUserUiPreferences(user.id, { mfaBackupHashes: hashes });
     const otpauthUrl = `otpauth://totp/SudoTimetable:${encodeURIComponent(user.email)}?secret=${secret}&issuer=SudoTimetable`;
-    sendData(response, request, { secret, otpauthUrl });
+    sendData(response, request, { secret, otpauthUrl, backupCodes: codes });
   }),
 );
 

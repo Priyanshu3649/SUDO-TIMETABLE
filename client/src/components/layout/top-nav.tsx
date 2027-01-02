@@ -1,10 +1,12 @@
+import { motion } from "framer-motion";
 import { ChevronDown, ChevronRight, Code2, Compass, GraduationCap, Menu, Sliders, User, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, useLocation } from "react-router";
 
 import { startGuidedTour } from "@/components/ui/guided-tour";
 import { HelpTip, getPageHelp } from "@/components/ui/help-tip";
+import { SearchExpand } from "@/components/ui/micro-interactions";
 import { useDeveloperMode } from "@/features/preferences/developer-mode-context";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +51,13 @@ function TopMenuDropdown({
       onMouseLeave={onMouseLeave}
       className="pt-[2px]"
     >
-      <div className="min-w-[228px] max-h-[80vh] overflow-y-auto border border-[#B8C4CC] bg-white shadow-2xl">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.94, y: -4 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: "spring", stiffness: 480, damping: 32 }}
+        style={{ transformOrigin: "top left" }}
+        className="min-w-[228px] max-h-[80vh] overflow-y-auto border border-[#B8C4CC] bg-white shadow-2xl"
+      >
         {groups.map((group, gi) => (
           <div key={group.id}>
             {group.label && (
@@ -78,7 +86,7 @@ function TopMenuDropdown({
             {gi < groups.length - 1 && <div className="h-0.5 bg-[#D9D9D9] my-0.5" />}
           </div>
         ))}
-      </div>
+      </motion.div>
     </div>,
     document.body,
   );
@@ -127,10 +135,10 @@ function TopMenuItem({
         <Link
           to={menu.href}
           className={cn(
-            "flex items-center gap-1.5 px-3 h-full text-xs font-medium whitespace-nowrap transition-colors border-b-2",
+            "relative flex items-center gap-1.5 px-3 h-full text-xs font-medium whitespace-nowrap transition-colors",
             isActive
-              ? "border-white text-white bg-white/10"
-              : "border-transparent text-blue-100 hover:text-white hover:bg-white/8",
+              ? "text-white bg-white/10"
+              : "text-blue-100 hover:text-white hover:bg-white/8",
           )}
           onClick={onCloseImmediate}
         >
@@ -139,14 +147,21 @@ function TopMenuItem({
           {hasChildren && (
             <span className={cn("text-[8px] transition-transform", isOpen && "rotate-180")}>▼</span>
           )}
+          {isActive && (
+            <motion.span
+              layoutId="top-nav-active-pill"
+              transition={{ type: "spring", stiffness: 500, damping: 38 }}
+              className="absolute inset-x-0 bottom-0 h-0.5 bg-white"
+            />
+          )}
         </Link>
       ) : (
         <button
           className={cn(
-            "flex items-center gap-1.5 px-3 h-full text-xs font-medium whitespace-nowrap transition-colors border-b-2",
+            "relative flex items-center gap-1.5 px-3 h-full text-xs font-medium whitespace-nowrap transition-colors",
             isActive
-              ? "border-white text-white bg-white/10"
-              : "border-transparent text-blue-100 hover:text-white hover:bg-white/8",
+              ? "text-white bg-white/10"
+              : "text-blue-100 hover:text-white hover:bg-white/8",
           )}
           onClick={openWithRect}
           type="button"
@@ -155,6 +170,13 @@ function TopMenuItem({
           {menu.label}
           {hasChildren && (
             <span className={cn("text-[8px] transition-transform", isOpen && "rotate-180")}>▼</span>
+          )}
+          {isActive && (
+            <motion.span
+              layoutId="top-nav-active-pill"
+              transition={{ type: "spring", stiffness: 500, damping: 38 }}
+              className="absolute inset-x-0 bottom-0 h-0.5 bg-white"
+            />
           )}
         </button>
       )}
@@ -358,6 +380,15 @@ export function TopNav({ role }: { role: AuthRole | null | undefined }) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menus = filterMenusByRole(TOP_MENUS, role);
+  const quickSearchItems = useMemo(
+    () =>
+      menus.flatMap((m) =>
+        filterDropdownGroups(m.dropdownGroups, role).flatMap((g) =>
+          g.items.map((item) => ({ label: item.label, href: item.href, group: m.label })),
+        ),
+      ),
+    [menus, role],
+  );
   const { canUseDeveloperView, isDeveloperView, setViewMode, setCustomizerOpen } = useDeveloperMode();
   const pageHelp = getPageHelp(location.pathname);
 
@@ -444,6 +475,7 @@ export function TopNav({ role }: { role: AuthRole | null | undefined }) {
 
         {/* Right side controls */}
         <div className="flex items-center gap-2 px-2 border-l border-[#3a5a72] shrink-0">
+          <SearchExpand className="hidden md:flex" items={quickSearchItems} placeholder="Jump to page…" />
           {canUseDeveloperView && (
             <div className="hidden md:flex items-center gap-1 rounded border border-[#3a5a72] bg-[#1b2b3a] p-0.5 text-[10px]">
               <button

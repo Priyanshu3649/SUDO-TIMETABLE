@@ -20,12 +20,11 @@ httpServer.listen(env.PORT, () => {
 });
 
 const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
-  console.info(`${signal} received. Shutting down.`);
+  console.info(`${signal} received. Draining in-flight requests before shutdown.`);
 
   stopNotificationWorker();
 
-  await disconnectPrisma();
-
+  // Finish running HTTP work before closing the database pool.
   await new Promise<void>((resolve, reject) => {
     httpServer.close((error) => {
       if (error) {
@@ -36,6 +35,8 @@ const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
       resolve();
     });
   });
+
+  await disconnectPrisma();
 
   process.exit(0);
 };

@@ -443,7 +443,7 @@ export const SchedulePage = () => {
   });
 
   const teachers = resources.teachers.data ?? [];
-  const classes = resources.classes.data ?? [];
+  const classes = useMemo(() => resources.classes.data ?? [], [resources.classes.data]);
   const subjects = resources.subjects.data ?? [];
   const rooms = resources.rooms.data ?? [];
   const timeSlots = useMemo(() => {

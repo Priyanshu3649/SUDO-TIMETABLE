@@ -15,6 +15,7 @@ export const userUiPreferencesSchema = z.object({
   showSunday: z.boolean().optional(),
   defaultTimetableView: z.enum(["/timetable-grid", "/schedule"]).optional(),
   mfaChannel: z.enum(["off", "email", "whatsapp"]).optional(),
+  mfaBackupHashes: z.array(z.string()).optional(),
   customSubjectColors: z.record(z.string(), z.string()).optional(),
 });
 

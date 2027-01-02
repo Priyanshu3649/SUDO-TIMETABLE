@@ -339,8 +339,29 @@ export const useConflicts = () =>
 export const useMarkNotificationRead = () =>
   useMutation({
     mutationFn: markNotificationReadRequest,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    onMutate: async (notificationId: string) => {
+      await queryClient.cancelQueries({ queryKey: ["notifications"] });
+      const previous = queryClient.getQueriesData<Array<{ id: string; isRead: boolean }>>({
+        queryKey: ["notifications"],
+      });
+      queryClient.setQueriesData<Array<{ id: string; isRead: boolean }>>(
+        { queryKey: ["notifications"] },
+        (old) =>
+          Array.isArray(old)
+            ? old.map((n) => (n.id === notificationId ? { ...n, isRead: true } : n))
+            : old,
+      );
+      return { previous };
+    },
+    onError: (_err, _id, context) => {
+      if (context?.previous) {
+        for (const [key, data] of context.previous) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 

@@ -60,14 +60,37 @@ export const timeBlockUpdateSchema = timeBlockCreateSchema.partial();
 export type BellScheduleCreateInput = z.infer<typeof bellScheduleCreateSchema>;
 export type TimeBlockCreateInput = z.infer<typeof timeBlockCreateSchema>;
 
+function toMinutes(hhmm: string): number {
+  const [h = 0, m = 0] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
 function parseDuration(start: string, end: string): number {
-  const startParts = start.split(":").map(Number);
-  const endParts = end.split(":").map(Number);
-  const sh = startParts[0] ?? 0;
-  const sm = startParts[1] ?? 0;
-  const eh = endParts[0] ?? 0;
-  const em = endParts[1] ?? 0;
-  return eh * 60 + em - (sh * 60 + sm);
+  return toMinutes(end) - toMinutes(start);
+}
+
+async function assertNoTimeBlockOverlap(
+  bellScheduleId: string,
+  startTime: string,
+  endTime: string,
+  excludeBlockId?: string,
+): Promise<void> {
+  const prisma = await getPrisma();
+  const blocks = await prisma.bellTimeBlock.findMany({
+    where: { bellScheduleId, ...(excludeBlockId ? { id: { not: excludeBlockId } } : {}) },
+    select: { id: true, label: true, startTime: true, endTime: true },
+  });
+  const startMin = toMinutes(startTime);
+  const endMin = toMinutes(endTime);
+  for (const b of blocks) {
+    if (startMin < toMinutes(b.endTime) && endMin > toMinutes(b.startTime)) {
+      throw new ApiError(
+        409,
+        "TIME_BLOCK_OVERLAP",
+        `Time block ${startTime}–${endTime} overlaps with "${b.label}" (${b.startTime}–${b.endTime}).`,
+      );
+    }
+  }
 }
 
 function requireSchool(scope: SchoolScope): string {
@@ -158,6 +181,7 @@ export const bellSchedulesService = {
     if (!bs) throw new ApiError(404, "NOT_FOUND", "Bell schedule not found.");
     const duration = parseDuration(input.startTime, input.endTime);
     if (duration <= 0) throw new ApiError(400, "INVALID_TIME", "endTime must be after startTime.");
+    await assertNoTimeBlockOverlap(bellScheduleId, input.startTime, input.endTime);
     return prisma.bellTimeBlock.create({
       data: { ...input, bellScheduleId, durationMinutes: duration },
     });
@@ -175,10 +199,14 @@ export const bellSchedulesService = {
     if (!bs) throw new ApiError(404, "NOT_FOUND", "Bell schedule not found.");
     const existing = await prisma.bellTimeBlock.findFirst({ where: { id: blockId, bellScheduleId } });
     if (!existing) throw new ApiError(404, "NOT_FOUND", "Time block not found.");
-    const updateData: Record<string, unknown> = { ...input };
-    if (input.startTime && input.endTime) {
-      updateData.durationMinutes = parseDuration(input.startTime, input.endTime);
+    const nextStart = input.startTime ?? existing.startTime;
+    const nextEnd = input.endTime ?? existing.endTime;
+    const duration = parseDuration(nextStart, nextEnd);
+    if (duration <= 0) throw new ApiError(400, "INVALID_TIME", "endTime must be after startTime.");
+    if (input.startTime !== undefined || input.endTime !== undefined) {
+      await assertNoTimeBlockOverlap(bellScheduleId, nextStart, nextEnd, blockId);
     }
+    const updateData: Record<string, unknown> = { ...input, durationMinutes: duration };
     return prisma.bellTimeBlock.update({ where: { id: blockId }, data: updateData });
   },
 

@@ -26,9 +26,31 @@ export const createApp = (): express.Express => {
     helmet({
       frameguard: { action: "deny" },
       referrerPolicy: { policy: "strict-origin-when-cross-origin" },
-      contentSecurityPolicy: false,
+      hsts: env.NODE_ENV === "production" ? { maxAge: 31536000, includeSubDomains: true } : false,
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "https://accounts.google.com"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", "data:", "blob:", "https:"],
+          connectSrc: ["'self'", "https:", "wss:", "ws:"],
+          frameSrc: ["'self'", "https://accounts.google.com"],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+        },
+      },
     }),
   );
+  app.use((request, response, next) => {
+    const isLongRunning = request.path.startsWith("/api/generator") || request.path.startsWith("/api/ai");
+    const timeoutMs = isLongRunning ? 120_000 : 30_000;
+    response.setTimeout(timeoutMs, () => {
+      if (!response.headersSent) {
+        response.status(504).json({ error: { code: "REQUEST_TIMEOUT", message: "Request timed out." } });
+      }
+    });
+    next();
+  });
   app.use(
     cors({
       origin: createCorsOrigin(env.CLIENT_ORIGINS),

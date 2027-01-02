@@ -1,7 +1,9 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { Command, Keyboard, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
+import { startGuidedTour } from "@/components/ui/guided-tour";
 import type { AuthRole } from "@/features/auth/auth-types";
 import { filterDropdownGroups, filterMenusByRole, TOP_MENUS } from "./nav-config";
 
@@ -9,6 +11,7 @@ interface NavTarget {
   label: string;
   href: string;
   category: string;
+  onSelect?: () => void;
 }
 
 const CHORD_ROUTES: Record<string, string> = {
@@ -43,7 +46,14 @@ export function KeyboardNavigator({ role }: { role?: AuthRole | null }) {
 
   const targets = useMemo<NavTarget[]>(() => {
     const seen = new Set<string>();
-    const list: NavTarget[] = [];
+    const list: NavTarget[] = [
+      {
+        label: "Start Interactive Guided Tour",
+        href: "#guided-tour",
+        category: "Quick Action",
+        onSelect: () => startGuidedTour(),
+      },
+    ];
     for (const cat of filterMenusByRole(TOP_MENUS, role)) {
       for (const group of filterDropdownGroups(cat.dropdownGroups, role)) {
         for (const item of group.items) {
@@ -100,7 +110,9 @@ export function KeyboardNavigator({ role }: { role?: AuthRole | null }) {
           setActiveIdx((i) => Math.max(0, i - 1));
         } else if (e.key === "Enter" && filtered[activeIdx]) {
           e.preventDefault();
-          navigate(filtered[activeIdx]!.href);
+          const chosen = filtered[activeIdx]!;
+          if (chosen.onSelect) chosen.onSelect();
+          else navigate(chosen.href);
           setPaletteOpen(false);
         }
         return;
@@ -140,9 +152,28 @@ export function KeyboardNavigator({ role }: { role?: AuthRole | null }) {
 
   return (
     <>
-      {paletteOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 pt-20 p-4" role="dialog" aria-modal="true" aria-label="Command Palette">
-          <div className="w-full max-w-lg border border-[#B8C4CC] bg-white shadow-2xl">
+      <AnimatePresence>
+        {paletteOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 pt-20 p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPaletteOpen(false);
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command Palette"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: -8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: -8 }}
+              transition={{ type: "spring", stiffness: 460, damping: 32 }}
+              className="w-full max-w-lg border border-[#B8C4CC] bg-white shadow-2xl"
+            >
             <div className="flex items-center gap-2 border-b border-[#D9D9D9] bg-[#EAF4F6] px-3 py-2">
               <Search size={14} className="text-[#2454D7]" />
               <input
@@ -165,7 +196,8 @@ export function KeyboardNavigator({ role }: { role?: AuthRole | null }) {
                     key={item.href}
                     type="button"
                     onClick={() => {
-                      navigate(item.href);
+                      if (item.onSelect) item.onSelect();
+                      else navigate(item.href);
                       setPaletteOpen(false);
                     }}
                     className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs ${
@@ -184,9 +216,10 @@ export function KeyboardNavigator({ role }: { role?: AuthRole | null }) {
               <span>↑/↓ Select · Enter Open · Esc Close</span>
               <span className="flex items-center gap-1"><Command size={10} />K</span>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {helpOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" aria-label="Keyboard Shortcuts">

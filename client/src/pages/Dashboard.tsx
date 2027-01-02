@@ -8,10 +8,13 @@ import {
   Sliders,
   Users,
 } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { YatraSathiShell } from "@/components/layout/YatraSathiShell";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 import { HelpTip } from "@/components/ui/help-tip";
+import { LiquidHeartButton, VelocityTiltCard } from "@/components/ui/micro-interactions";
 import {
   DonutPieChart,
   HorizontalBarChart,
@@ -41,18 +44,20 @@ function StatCard({
   href?: string;
 }) {
   const content = (
-    <div className="border border-[#B8C4CC] bg-white hover:bg-[#EAF4F6] transition-colors">
+    <VelocityTiltCard className="border border-[#B8C4CC] bg-white hover:bg-[#EAF4F6] transition-colors">
       <div className={`${color} h-1`} />
       <div className="flex items-center gap-3 p-3">
         <div className={`flex h-9 w-9 items-center justify-center rounded ${color.replace("bg-", "bg-").replace("-500", "-100")}`}>
           <Icon size={18} className={color.replace("bg-", "text-")} />
         </div>
         <div>
-          <p className="text-xl font-bold leading-tight text-[#111827]">{value}</p>
+          <p className="text-xl font-bold leading-tight text-[#111827] tabular-nums">
+            {typeof value === "number" ? <AnimatedNumber value={value} /> : value}
+          </p>
           <p className="text-xs text-[#555F68]">{label}</p>
         </div>
       </div>
-    </div>
+    </VelocityTiltCard>
   );
 
   if (href) return <Link to={href}>{content}</Link>;
@@ -77,6 +82,22 @@ export const DashboardPage = () => {
   const effectiveRole = viewRole ?? activeWorkspaceRole ?? user?.role;
   const isTeacherDashboard =
     effectiveRole === "Teacher" || effectiveRole === "PersonalTeacher";
+  const [favoriteSchool, setFavoriteSchool] = useState<boolean>(() => {
+    try {
+      return activeSchoolId ? localStorage.getItem(`fav-school:${activeSchoolId}`) === "1" : false;
+    } catch {
+      return false;
+    }
+  });
+  const toggleFavoriteSchool = () => {
+    const next = !favoriteSchool;
+    setFavoriteSchool(next);
+    try {
+      if (activeSchoolId) localStorage.setItem(`fav-school:${activeSchoolId}`, next ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
+  };
   const { data: stats, isLoading } = useDashboardStats();
   const { data: workload = [] } = useTeacherWorkload();
   const { data: rooms = [] } = useRoomUtilization();
@@ -188,7 +209,13 @@ export const DashboardPage = () => {
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#1E3A5F]">
                   {isTeacherDashboard ? "My Teaching Overview" : "School Overview"}
                 </span>
-                <HelpTip
+                <div className="flex items-center gap-1.5">
+                  <LiquidHeartButton
+                    liked={favoriteSchool}
+                    onToggle={toggleFavoriteSchool}
+                    label="Bookmark active school"
+                  />
+                  <HelpTip
                   title={isTeacherDashboard ? "My Teaching Overview" : "School Overview"}
                   whatIsIt={
                     isTeacherDashboard
@@ -198,6 +225,7 @@ export const DashboardPage = () => {
                   howToUse="Click any metric card to jump directly to its page."
                   whatItDoes="Queries your permitted database records in real time."
                 />
+                </div>
               </div>
               {isLoading ? (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -227,6 +255,49 @@ export const DashboardPage = () => {
                 </div>
               )}
             </div>
+
+            {/* School Setup Readiness (admin/owner) */}
+            {!isLoading && !isTeacherDashboard && stats && (
+              <div className="border border-[#B8C4CC] bg-white p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#1E3A5F]">
+                    School Setup Readiness
+                  </span>
+                  <span className="text-[11px] text-[#555F68] tabular-nums">
+                    {[
+                      (stats.teachers ?? 0) > 0,
+                      (stats.classes ?? 0) > 0,
+                      (stats.subjects ?? 0) > 0,
+                      (stats.rooms ?? 0) > 0,
+                      (stats.scheduledPeriods ?? 0) > 0,
+                    ].filter(Boolean).length}{" "}
+                    / 5 configured
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                  {[
+                    { label: "Teachers", ok: (stats.teachers ?? 0) > 0, href: "/teachers" },
+                    { label: "Classes", ok: (stats.classes ?? 0) > 0, href: "/classes" },
+                    { label: "Subjects", ok: (stats.subjects ?? 0) > 0, href: "/subjects" },
+                    { label: "Rooms", ok: (stats.rooms ?? 0) > 0, href: "/rooms" },
+                    { label: "Timetable", ok: (stats.scheduledPeriods ?? 0) > 0, href: "/timetable-grid" },
+                  ].map((step) => (
+                    <Link
+                      key={step.label}
+                      to={step.href}
+                      className={`flex items-center justify-between border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                        step.ok
+                          ? "border-green-300 bg-green-50 text-green-800 hover:bg-green-100"
+                          : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                      }`}
+                    >
+                      <span>{step.label}</span>
+                      <span className="text-[10px] font-bold">{step.ok ? "✓" : "Setup →"}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Alerts */}
             {!isLoading && ((stats?.pendingSubstitutions ?? 0) > 0 || (stats?.unresolvedSubstitutions ?? 0) > 0) && (

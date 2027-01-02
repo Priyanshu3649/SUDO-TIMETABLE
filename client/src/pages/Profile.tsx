@@ -428,6 +428,7 @@ function SecurityAndMfaCard() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [mfaSecret, setMfaSecret] = useState<string | null>(null);
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [mfaCode, setMfaCode] = useState("");
   const [locale, setLocale] = useState("en");
   const [otpChannel, setOtpChannel] = useState<"off" | "email" | "whatsapp">("off");
@@ -455,7 +456,10 @@ function SecurityAndMfaCard() {
 
   const { data: mfaStatus } = useQuery({
     queryKey: ["mfa-status"],
-    queryFn: () => apiRequest<{ mfaEnabled: boolean; preferredLocale: string }>("/api/auth/mfa/status"),
+    queryFn: () =>
+      apiRequest<{ mfaEnabled: boolean; preferredLocale: string; backupCodesRemaining?: number }>(
+        "/api/auth/mfa/status",
+      ),
   });
   const { data: sessions = [] } = useQuery({
     queryKey: ["auth-sessions"],
@@ -471,15 +475,19 @@ function SecurityAndMfaCard() {
   }, [mfaStatus?.preferredLocale]);
 
   const startMfaSetup = async () => {
-    const res = await apiRequest<{ secret: string; otpauthUrl: string }>("/api/auth/mfa/setup", { method: "POST" });
+    const res = await apiRequest<{ secret: string; otpauthUrl: string; backupCodes?: string[] }>(
+      "/api/auth/mfa/setup",
+      { method: "POST" },
+    );
     setMfaSecret(res.secret);
+    setBackupCodes(res.backupCodes ?? []);
   };
   const verifyMfa = async () => {
     await apiRequest("/api/auth/mfa/enable", { method: "POST", body: JSON.stringify({ code: mfaCode }) });
     setMfaSecret(null);
     setMfaCode("");
     void queryClient.invalidateQueries({ queryKey: ["mfa-status"] });
-    showToast({ title: "Two-factor authentication enabled", variant: "success" });
+    showToast({ title: "Two-factor authentication enabled. Save your backup codes!", variant: "success" });
   };
   const disableMfa = async () => {
     await apiRequest("/api/auth/mfa/disable", { method: "POST" });
@@ -532,7 +540,7 @@ function SecurityAndMfaCard() {
           <div>
             <p className="font-medium">Two-Factor Authentication (TOTP)</p>
             <p className="text-xs text-muted-foreground">
-              Status: {mfaStatus?.mfaEnabled ? "Enabled" : "Not enabled"}
+              Status: {mfaStatus?.mfaEnabled ? `Enabled (${mfaStatus.backupCodesRemaining ?? 0} backup codes left)` : "Not enabled"}
             </p>
           </div>
           {mfaStatus?.mfaEnabled ? (
@@ -549,6 +557,16 @@ function SecurityAndMfaCard() {
         {mfaSecret && (
           <div className="space-y-2 rounded border border-border bg-muted/40 p-3 text-xs">
             <p>Add this TOTP secret to your authenticator app: <code className="font-mono font-bold">{mfaSecret}</code></p>
+            {backupCodes.length > 0 && (
+              <div className="rounded border border-amber-300 bg-amber-50 p-2">
+                <p className="font-semibold text-amber-900">Single-Use Recovery Backup Codes (save these safely):</p>
+                <div className="mt-1 grid grid-cols-2 sm:grid-cols-4 gap-1 font-mono text-[11px] text-amber-950">
+                  {backupCodes.map((c) => (
+                    <span key={c} className="rounded bg-white px-1.5 py-0.5 border border-amber-200">{c}</span>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex gap-2">
               <Input
                 placeholder="Enter 6-digit code"

@@ -1,6 +1,8 @@
 import { Check, ChevronDown, ShieldCheck, UserCog, GraduationCap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { OriginMenu } from "@/components/ui/micro-interactions";
+
 import { useAuth } from "@/features/auth/auth-context";
 import { formatWorkspaceRole } from "@/features/schools/workspace-role";
 import { useSchool } from "@/features/schools/school-context";
@@ -35,10 +37,19 @@ export const RoleSwitcher = () => {
         setIsOpen(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
 
     window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
 
-    return () => window.removeEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   if (!canSwitchView(user?.role)) {
@@ -69,11 +80,11 @@ export const RoleSwitcher = () => {
         <ChevronDown aria-hidden="true" size={11} />
       </button>
 
-      {isOpen && (
-        <div
-          className="absolute right-0 top-8 z-50 w-52 border border-[#B8C4CC] bg-white shadow-xl"
-          role="menu"
-        >
+      <OriginMenu
+        open={isOpen}
+        origin="top right"
+        className="absolute right-0 top-8 z-50 w-52 border border-[#B8C4CC] bg-white shadow-xl"
+      >
           <div className="border-b border-[#D9D9D9] bg-[#EAF4F6] px-3 py-1.5">
             <span className="text-[9px] font-semibold uppercase tracking-widest text-[#555F68]">
               Switch view
@@ -120,8 +131,7 @@ export const RoleSwitcher = () => {
             />
             <span className="flex-1 text-left">Default (automatic)</span>
           </button>
-        </div>
-      )}
+      </OriginMenu>
     </div>
   );
 };

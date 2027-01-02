@@ -1,12 +1,15 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { env } from "../../config/env.js";
+import { getPrisma } from "../../config/prisma.js";
 import { ApiError } from "../../utils/api-error.js";
 import { deliveryService, sendEmailNotification } from "../notifications/delivery.service.js";
+import { hashBackupCode, verifyTotpToken } from "./totp.service.js";
+import { getUserUiPreferences, saveUserUiPreferences } from "./user-prefs.store.js";
 
 interface PendingOtp {
   userId: string;
   codeHash: string;
-  channel: "email" | "whatsapp";
+  channel: "email" | "whatsapp" | "authenticator";
   expiresAt: number;
   attempts: number;
 }
@@ -90,7 +93,29 @@ export async function issueLoginOtp({
   };
 }
 
-export function verifyLoginOtp(otpChallengeId: string, code: string): string {
+export function issueTotpChallenge(userId: string): {
+  requiresOtp: true;
+  otpChallengeId: string;
+  channel: "authenticator";
+  maskedDestination: string;
+} {
+  const otpChallengeId = randomUUID();
+  pendingOtps.set(otpChallengeId, {
+    userId,
+    codeHash: "",
+    channel: "authenticator",
+    expiresAt: Date.now() + 10 * 60_000,
+    attempts: 0,
+  });
+  return {
+    requiresOtp: true,
+    otpChallengeId,
+    channel: "authenticator",
+    maskedDestination: "Authenticator App (or backup code)",
+  };
+}
+
+export async function verifyLoginOtp(otpChallengeId: string, code: string): Promise<string> {
   const record = pendingOtps.get(otpChallengeId);
   if (!record || record.expiresAt < Date.now()) {
     pendingOtps.delete(otpChallengeId);
@@ -101,6 +126,33 @@ export function verifyLoginOtp(otpChallengeId: string, code: string): string {
   if (record.attempts > 5) {
     pendingOtps.delete(otpChallengeId);
     throw new ApiError(429, "OTP_TOO_MANY_ATTEMPTS", "Too many failed attempts. Please sign in again.");
+  }
+
+  if (record.channel === "authenticator") {
+    const prisma = await getPrisma();
+    const user = await prisma.user.findUnique({
+      where: { id: record.userId },
+      select: { mfaEnabled: true, mfaSecret: true },
+    });
+    if (!user?.mfaEnabled || !user.mfaSecret) {
+      pendingOtps.delete(otpChallengeId);
+      throw new ApiError(400, "MFA_NOT_ENABLED", "Authenticator MFA is not enabled.");
+    }
+    if (verifyTotpToken(user.mfaSecret, code)) {
+      pendingOtps.delete(otpChallengeId);
+      return record.userId;
+    }
+    const prefs = await getUserUiPreferences(record.userId);
+    const candidateHash = hashBackupCode(code);
+    const hashes = prefs.mfaBackupHashes ?? [];
+    if (hashes.includes(candidateHash)) {
+      await saveUserUiPreferences(record.userId, {
+        mfaBackupHashes: hashes.filter((h) => h !== candidateHash),
+      });
+      pendingOtps.delete(otpChallengeId);
+      return record.userId;
+    }
+    throw new ApiError(400, "INVALID_OTP", "Incorrect authenticator or backup code.");
   }
 
   if (record.codeHash !== hashOtp(code.trim())) {

@@ -151,70 +151,70 @@ export const LoginPage = () => {
                 </div>
               </form>
             ) : (
-            <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="email">
-                  Email
-                </label>
-                <Input
-                  autoComplete="email"
-                  disabled={isSubmitting}
-                  id="email"
-                  inputMode="email"
-                  placeholder="teacher@school.edu"
-                  {...form.register("email")}
-                />
-                {form.formState.errors.email ? (
-                  <p className="text-sm text-muted-foreground">
-                    {form.formState.errors.email.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium" htmlFor="password">
-                  Password
-                </label>
-                <Input
-                  autoComplete="current-password"
-                  disabled={isSubmitting}
-                  id="password"
-                  placeholder="Minimum 8 characters"
-                  type="password"
-                  {...form.register("password")}
-                />
-                {form.formState.errors.password ? (
-                  <p className="text-sm text-muted-foreground">
-                    {form.formState.errors.password.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <label
-                  className="flex items-center gap-2 text-sm text-muted-foreground"
-                  htmlFor="rememberMe"
-                >
-                  <Checkbox
+              <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium" htmlFor="email">
+                    Email
+                  </label>
+                  <Input
+                    autoComplete="email"
                     disabled={isSubmitting}
-                    id="rememberMe"
-                    {...form.register("rememberMe")}
+                    id="email"
+                    inputMode="email"
+                    placeholder="teacher@school.edu"
+                    {...form.register("email")}
                   />
-                  Remember me
-                </label>
-                <Link
-                  className="text-sm font-medium text-blue-600 hover:underline"
-                  to="/forgot-password"
-                >
-                  Forgot password?
-                </Link>
-              </div>
+                  {form.formState.errors.email ? (
+                    <p className="text-sm text-muted-foreground">
+                      {form.formState.errors.email.message}
+                    </p>
+                  ) : null}
+                </div>
 
-              <Button className="w-full" disabled={isSubmitting} type="submit">
-                <Mail aria-hidden="true" size={17} />
-                {login.isPending ? "Signing in" : "Continue"}
-              </Button>
-            </form>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium" htmlFor="password">
+                    Password
+                  </label>
+                  <Input
+                    autoComplete="current-password"
+                    disabled={isSubmitting}
+                    id="password"
+                    placeholder="Minimum 8 characters"
+                    type="password"
+                    {...form.register("password")}
+                  />
+                  {form.formState.errors.password ? (
+                    <p className="text-sm text-muted-foreground">
+                      {form.formState.errors.password.message}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <label
+                    className="flex items-center gap-2 text-sm text-muted-foreground"
+                    htmlFor="rememberMe"
+                  >
+                    <Checkbox
+                      disabled={isSubmitting}
+                      id="rememberMe"
+                      {...form.register("rememberMe")}
+                    />
+                    Remember me
+                  </label>
+                  <Link
+                    className="text-sm font-medium text-blue-600 hover:underline"
+                    to="/forgot-password"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+
+                <Button className="w-full" disabled={isSubmitting} type="submit">
+                  <Mail aria-hidden="true" size={17} />
+                  {login.isPending ? "Signing in" : "Continue"}
+                </Button>
+              </form>
             )}
 
             <div className="my-5 flex items-center gap-3">
@@ -251,20 +251,11 @@ export const LoginPage = () => {
                     rel="noopener noreferrer"
                     target="_blank"
                   >
-                    Stowe Research International
+                    Stowe Research International Staff
                   </a>
                 </p>
-                <p>Contact: <span className="text-foreground">RS Tanwar / Animesh Mishra</span></p>
-                <p>Employee: <span className="text-foreground">Jitendra Pandey</span></p>
-                <p>
-                  Email:{" "}
-                  <a
-                    className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
-                    href="mailto:jpandey@stoweresearch.in"
-                  >
-                    jpandey@stoweresearch.in
-                  </a>
-                </p>
+                <p>Contact: <span className="text-foreground">Contact Us</span></p>
+
               </div>
               <div className="space-y-1">
                 <p className="font-semibold text-foreground">Help</p>

@@ -85,19 +85,30 @@ const parseJson = async <TData>(
   }
 };
 
-export const apiRequest = async <TData>(
+const inflightGets = new Map<string, Promise<unknown>>();
+
+const executeApiRequest = async <TData>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<TData> => {
   let response: Response;
+  const controller = new AbortController();
+  const timeoutMs = path.startsWith("/api/generator") || path.startsWith("/api/ai") ? 120_000 : 30_000;
+  const timer = !options.signal ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
     response = await fetch(createApiUrl(path), {
       ...options,
+      signal: options.signal ?? controller.signal,
       headers: createHeaders(options),
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiClientError(408, "REQUEST_TIMEOUT", "Request timed out. Please try again.");
+    }
     throw new ApiClientError(0, "NETWORK_ERROR", "Unable to reach the server.");
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
   }
 
   const payload = await parseJson<TData>(response);
@@ -121,6 +132,27 @@ export const apiRequest = async <TData>(
   }
 
   return payload.data;
+};
+
+export const apiRequest = async <TData>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<TData> => {
+  const method = (options.method ?? "GET").toUpperCase();
+  if (method === "GET" && !options.signal) {
+    const schoolKey = readActiveSchoolId() ?? "personal";
+    const dedupeKey = `${schoolKey}:${path}`;
+    const existing = inflightGets.get(dedupeKey) as Promise<TData> | undefined;
+    if (existing) return existing;
+
+    const promise = executeApiRequest<TData>(path, options).finally(() => {
+      inflightGets.delete(dedupeKey);
+    });
+    inflightGets.set(dedupeKey, promise);
+    return promise;
+  }
+
+  return executeApiRequest<TData>(path, options);
 };
 
 // Convenience wrapper used by feature API modules

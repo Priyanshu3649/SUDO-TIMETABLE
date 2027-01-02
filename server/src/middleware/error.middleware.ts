@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import { env } from "../config/env.js";
 import { ApiError } from "../utils/api-error.js";
 import { createMeta } from "../utils/http-response.js";
+import { recordServerError } from "../utils/resilience.js";
 
 const toApiError = (error: unknown): ApiError => {
   if (error instanceof ApiError) {
@@ -43,11 +44,19 @@ const toApiError = (error: unknown): ApiError => {
 export const errorMiddleware: ErrorRequestHandler = (error, request, response, _next) => {
   const apiError = toApiError(error);
   if (apiError.statusCode >= 500) {
+    const meta = createMeta(request);
+    const msg = error instanceof Error ? error.message : String(error);
+    recordServerError({
+      requestId: meta.requestId ?? null,
+      method: request.method,
+      path: request.path,
+      message: msg,
+    });
     console.error("[error]", {
-      requestId: createMeta(request).requestId,
+      requestId: meta.requestId,
       path: request.path,
       method: request.method,
-      error: error instanceof Error ? error.message : String(error),
+      error: msg,
     });
   }
   const payload: ApiFailure = {
